@@ -10,7 +10,10 @@
   <title>{% block title %}Student{% endblock %} · CampusConnect</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
 </head>
+{# data-auth="checking" hides the page content (student.css) until
+   student-common.js has confirmed the login. Preview mode needs no login. #}
 <body data-use-sample-data="{{ 'true' if use_sample_data else 'false' }}"
+      data-auth="{{ 'ok' if use_sample_data else 'checking' }}"
       data-page="{% block page_id %}{% endblock %}">
 
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -35,6 +38,10 @@
         <a href="{{ url_for('student.submit_complaint') }}"
            class="nav-cta{% if active_page == 'submit' %} active{% endif %}"
            {% if active_page == 'submit' %}aria-current="page"{% endif %}>+ New Complaint</a>
+        {% if not use_sample_data %}
+        <span class="nav-user" data-student-name></span>
+        <button type="button" class="btn btn-secondary" id="logout-button">Log out</button>
+        {% endif %}
       </nav>
     </div>
   </header>
@@ -46,6 +53,13 @@
       <strong>Preview mode:</strong> this page shows <strong>sample data</strong> only.
       Nothing is read from or saved to the database.
     </div>
+  </div>
+  {% endif %}
+
+  {% if not use_sample_data %}
+  <div class="container auth-checking" role="status">
+    <p class="loading">Checking your login…</p>
+    <noscript><p class="alert alert-error">Please switch on JavaScript to use CampusConnect.</p></noscript>
   </div>
   {% endif %}
 
@@ -61,6 +75,11 @@
        pages never contain sample complaints. -->
   {% if use_sample_data %}
   <script src="{{ url_for('static', filename='js/student-sample-data.js') }}"></script>
+  {% else %}
+  <!-- Firebase login (auth.js) and its PUBLIC web config. Never put the
+       service-account key or any other secret here. -->
+  <script type="application/json" id="firebase-web-config">{{ firebase_web_config|tojson }}</script>
+  <script type="module" id="auth-module" src="{{ url_for('static', filename='js/auth.js') }}"></script>
   {% endif %}
   <script src="{{ url_for('static', filename='js/student-common.js') }}"></script>
   {% block scripts %}{% endblock %}

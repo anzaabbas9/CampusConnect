@@ -1,7 +1,7 @@
 /*
  * app/static/js/student-dashboard.js
- * Purpose: Fills the student dashboard: counts per status, the 5 most recent
- * complaints, and the 5 latest complaint updates.
+ * Purpose: Fills the student dashboard: the total and the counts per status,
+ * the 5 most recent complaints, and the 5 latest complaint updates.
  */
 
 (function () {
@@ -9,10 +9,6 @@
 
   const { el, clear } = StudentApp;
   const RECENT_LIMIT = 5;
-
-  function byNewest(field) {
-    return (a, b) => String(b[field]).localeCompare(String(a[field]));
-  }
 
   function renderStats(complaints) {
     StudentApp.STATUS_ORDER.forEach((status) => {
@@ -22,6 +18,7 @@
     });
 
     const total = complaints.length;
+    document.querySelector('[data-stat="total"]').textContent = total;
     const active = complaints.filter((c) => c.status === "Open" || c.status === "In Progress").length;
     document.getElementById("dashboard-summary").textContent = total === 0
       ? "You have not submitted any complaints yet."
@@ -41,7 +38,7 @@
       return;
     }
     const list = el("ul", { className: "complaint-list" });
-    complaints.slice().sort(byNewest("created_at")).slice(0, RECENT_LIMIT)
+    complaints.slice().sort(StudentApp.newestFirst("created_at")).slice(0, RECENT_LIMIT)
       .forEach((c) => list.appendChild(StudentApp.complaintListItem(c)));
     box.appendChild(list);
   }
@@ -53,7 +50,8 @@
     // Collect every update together with the complaint it belongs to.
     const updates = [];
     complaints.forEach((c) => (c.updates || []).forEach((u) => updates.push({ complaint: c, update: u })));
-    updates.sort((a, b) => String(b.update.created_at).localeCompare(String(a.update.created_at)));
+    const newest = StudentApp.newestFirst("created_at");
+    updates.sort((a, b) => newest(a.update, b.update));
 
     if (updates.length === 0) {
       box.appendChild(el("p", { className: "empty-state", text: "No updates yet." }));
@@ -68,7 +66,7 @@
           el("span", { className: "timeline-date", text: StudentApp.formatDateTime(update.created_at) })
         ]),
         update.new_status ? el("div", { className: "timeline-status" }, ["Status: ", StudentApp.statusBadge(update.new_status)]) : null,
-        el("p", { className: "timeline-note", text: update.note })
+        update.note ? el("p", { className: "timeline-note", text: update.note }) : null
       ]));
     });
     box.appendChild(list);
@@ -84,7 +82,7 @@
       document.getElementById("dashboard-summary").textContent = "";
       const recent = document.getElementById("recent-complaints");
       clear(recent);
-      recent.appendChild(StudentApp.errorMessage("Sorry, your complaints could not be loaded. Please refresh the page or try again later."));
+      recent.appendChild(StudentApp.errorMessage("Sorry, your complaints could not be loaded."));
       clear(document.getElementById("latest-activity"));
     });
 })();

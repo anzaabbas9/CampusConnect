@@ -67,15 +67,16 @@ const StudentValidation = (function () {
   }
 
   /**
-   * values:  { title, category_id, department_id, description } (raw form values)
-   * options: { categoryIds: [1, 2, ...], departmentIds: [1, 2, ...] } (optional)
+   * values:  { title, category_id, description } (raw form values)
+   * options: { categoryIds: [1, 2, ...] } (optional)
+   *
+   * There is no department field: the department follows from the category.
    */
   function validateComplaint(values, options) {
     const opts = options || {};
     const cleaned = {
       title: cleanLine(values.title),
       category_id: toId(values.category_id),
-      department_id: toId(values.department_id),
       description: cleanText(values.description)
     };
 
@@ -83,7 +84,6 @@ const StudentValidation = (function () {
     const checks = {
       title: validateTitle(cleaned.title),
       category_id: validateChoice(cleaned.category_id, opts.categoryIds, "category"),
-      department_id: validateChoice(cleaned.department_id, opts.departmentIds, "department"),
       description: validateDescription(cleaned.description)
     };
     Object.keys(checks).forEach((field) => {

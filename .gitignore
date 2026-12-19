@@ -11,6 +11,7 @@
 
 # Firebase Admin SDK service account keys (private JSON keys)
 *firebase-adminsdk*.json
+*firebase-admin*key*.json
 serviceAccountKey*.json
 service-account*.json
 firebase-credentials*.json

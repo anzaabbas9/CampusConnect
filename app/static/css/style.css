@@ -1,5 +1,16 @@
 /*
  * app/static/css/style.css
- * Purpose: Main stylesheet for all pages.
- * Placeholder only - code will be added in a later step.
+ * Purpose: Styles for the general pages. For now: the login page.
+ * The shared look (colours, cards, buttons, alerts) comes from student.css,
+ * which the login page loads first.
  */
+
+/* ---------- Login page ---------- */
+.login-page { max-width: 440px; }
+.login-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.login-fields:disabled { opacity: .6; }
+
+input[type="email"], input[type="password"] {
+  width: 100%; padding: .6rem .75rem; font: inherit; color: var(--color-text);
+  background: var(--color-surface); border: 1px solid #c8cfdb; border-radius: var(--radius-sm);
+}

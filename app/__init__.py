@@ -12,8 +12,9 @@ different settings later, for example a separate app for automated tests.
 from flask import Flask
 
 from app.extensions import db, migrate
+from app.firebase_auth import init_firebase
 from app.routes.pages import pages_bp
-from app.routes.student import student_bp
+from app.routes.student import student_api_bp, student_bp
 from config import Config
 
 # Settings the app cannot run without, and the .env variable each one comes from.
@@ -44,13 +45,34 @@ def create_app(config_class=Config):
         )
 
     # 4. Connect the shared extensions to this app.
+    #    First load the models, so all 7 tables are registered with
+    #    db.metadata before Flask-Migrate starts. Flask-Migrate compares
+    #    db.metadata with the real database to write migrations, so any
+    #    model not loaded here would be invisible to it.
+    #    "from app import models" (not "import app.models") is used because
+    #    "import app.models" would replace the local variable "app" above.
+    from app import models  # noqa: F401  (imported only to register the models)
+
     db.init_app(app)
     migrate.init_app(app, db)
+
+    #    Firebase Admin SDK (verifies logins). If it is not configured, the
+    #    app still starts, but every API login is refused with 401.
+    init_firebase(app)
 
     # 5. Register blueprints (groups of routes).
     #    Only "pages" is ready. The users and complaints blueprints will be
     #    registered here once they have routes.
     app.register_blueprint(pages_bp)
     app.register_blueprint(student_bp)  # Student Module pages (/student/...)
+    app.register_blueprint(student_api_bp)  # Student API (/api/student/...)
+
+    # 6. Register command-line commands (run with "flask --app run.py ...").
+    #    seed-statuses inserts the four complaint statuses if they are missing.
+    #    seed-initial-data inserts the starting departments and categories.
+    from app.seed import seed_initial_data_command, seed_statuses_command
+
+    app.cli.add_command(seed_statuses_command)
+    app.cli.add_command(seed_initial_data_command)
 
     return app
