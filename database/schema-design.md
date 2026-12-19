@@ -4,12 +4,12 @@
 |---|---|
 | **Phase** | Database Design (Member 1) |
 | **Document date** | 2026-11-24 (revision 3) |
-| **Status** | **DRAFT – waiting for team approval.** Nothing in this document has been built. |
+| **Status** | **Built.** The 7 tables exist (`app/models.py`, migration `ae85c6eaeb76`) and are used by the Student and Staff Modules. |
 | **Database** | PostgreSQL (through Flask-SQLAlchemy and Flask-Migrate) |
 
-> **What this document is NOT:**
-> no tables have been created, no migration exists, no data has been inserted,
-> and `app/models.py` is still a placeholder. This is a design to review first.
+> **Note (2026-12-19):** the text below is the original design from 2026-11-24, before anything was
+> built, so it still says "proposed" and "later". The decisions made since then are in
+> `docs/student-module-integration.md` (C0) and `docs/staff-module.md` (Section 2).
 
 How to read this document:
 

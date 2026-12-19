@@ -75,10 +75,12 @@ class LoginPageTest(unittest.TestCase):
 
     def test_login_js_only_continues_after_the_server_accepts_the_login(self):
         script = (STATIC_JS / "login.js").read_text(encoding="utf-8")
-        self.assertIn('fetch("/api/student/me"', script)
-        # ?next= may only lead to this site's own student pages.
+        self.assertIn('fetch("/api/me"', script)
+        # The server's role decides which dashboard opens.
+        self.assertIn('{ Student: "/student/", Staff: "/staff/" }', script)
+        # ?next= may only lead to this site's own pages for that role.
         self.assertIn("url.origin === window.location.origin", script)
-        self.assertIn("url.pathname.startsWith(STUDENT_HOME)", script)
+        self.assertIn("url.pathname.startsWith(home)", script)
 
     def test_browser_files_never_log_anything(self):
         """A console message could contain a token or personal data."""

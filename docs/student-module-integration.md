@@ -175,7 +175,7 @@ How to run: G4. What was checked by hand, and how: G6.
 
 | # | Method and path | Used by | Purpose |
 |---|---|---|---|
-| 0 | `GET /api/student/me` | Every page, login page | Name and e-mail of the logged-in student: `{"student": {"full_name", "email"}}` |
+| 0 | `GET /api/student/me` | Every page | Name and e-mail of the logged-in student: `{"student": {"full_name", "email"}}` |
 | 1 | `GET /api/student/complaints` | Dashboard, My Complaints | All complaints of the **logged-in student only**, newest first |
 | 2 | `GET /api/student/complaints/<id>` | Complaint Details | One complaint with its update history |
 | 3 | `GET /api/student/complaint-options` | Submit form, My Complaints filters | Lists for the dropdowns |
@@ -328,7 +328,7 @@ Built on the server side (Part F). In short:
 | Status names (M5) | Open, In Progress, Resolved, Closed (seeded and CHECK-enforced). |
 | Internal notes (M11, S2) | The schema has no internal notes. |
 | Page protection (T3), 2026-12-19 | In the browser: the content is hidden until `GET /api/student/me` accepts the login; otherwise `/login`. No cookies, so no CSRF risk (D7). The API is the real protection. |
-| After login (T4), 2026-12-19 | Students go to the page they wanted (`?next=`, only `/student/...` of this site) or to `/student/`. Staff and Admin see "Only students can use this page." until their modules exist. |
+| After login (T4), 2026-12-19 | Students go to the page they wanted (`?next=`, only `/student/...` of this site) or to `/student/`. Staff go to `/staff/` since the Staff Module was added (see `docs/staff-module.md`). Admin has no pages yet. |
 
 The tables below are the **original** questions (2026-11-23). Their answers are in C0 and in `database/schema-design.md`.
 
@@ -562,7 +562,7 @@ from the **same** Firebase project as the service-account key; otherwise the API
 | `app/templates/login.html` | Login page (`GET /login`). Email and password only: no sign-up, no role choice. |
 | `app/static/js/firebase-init.js` | Starts the Firebase Web SDK (CDN, pinned to 13.4.0) with the public config Flask puts in the page. |
 | `app/static/js/auth.js` | `login()`, `logout()`, `getIdToken()`, `onUserChanged()`, `loginErrorMessage()`. Also available to ordinary scripts as `window.CampusConnectAuth`. |
-| `app/static/js/login.js` | Form checks and error messages. After login it asks `GET /api/student/me`; only if the server accepts the login does it open the student page. |
+| `app/static/js/login.js` | Form checks and error messages. After login it asks `GET /api/me`; only if the server accepts the login does it open the pages for that role. |
 
 `getIdToken()` returns a valid token (Firebase renews it automatically), or `null` if nobody is logged in.
 `getIdToken(true)` forces a brand-new one. The password goes from the browser to Firebase only, never to Flask.
@@ -712,3 +712,4 @@ Open http://localhost:5000. Stop the server with Ctrl+C. Automated tests:
 | 2026-12-19 | Browser login built (Member 3, Phase 2): `/login`, `auth.js`, `firebase-init.js`, `login.js`, public `FIREBASE_WEB_*` settings. Not yet tested with a real Firebase project. |
 | 2026-12-19 | Student pages connected to the login: token on every request, page protection (T3), redirect after login (T4), logout, student name, total card, optional Department filter, `GET /api/student/me`. Part G added. |
 | 2026-12-19 | Service-account key configured. Real login, token verification, dashboard, submission, history, details and logout verified. `USE_SAMPLE_DATA` set to `False`. |
+| 2026-12-19 | The login page now asks `GET /api/me` and opens the pages for the role (Staff Module, `docs/staff-module.md`). The student pages and the Student API did not change. |

@@ -1,0 +1,56 @@
+<!-- app/templates/staff_dashboard.html
+     Purpose: Staff dashboard - counts by status, complaints to work on and
+     latest updates. Filled in by static/js/staff-dashboard.js. -->
+{% extends "staff_base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome back<span data-staff-greeting></span></h1>
+    <p><span data-staff-department></span> · <span id="dashboard-summary">Loading your complaints…</span></p>
+  </div>
+</div>
+
+<section aria-label="Assigned complaints by status">
+  <div class="stats-grid">
+    <a class="stat-card stat-total" href="{{ url_for('staff.assigned_complaints') }}">
+      <span class="stat-value" data-stat="total">–</span><span class="stat-label">Assigned to me</span>
+    </a>
+    <a class="stat-card stat-open" href="{{ url_for('staff.assigned_complaints', status='Open') }}">
+      <span class="stat-value" data-stat="Open">–</span><span class="stat-label">Open</span>
+    </a>
+    <a class="stat-card stat-progress" href="{{ url_for('staff.assigned_complaints', status='In Progress') }}">
+      <span class="stat-value" data-stat="In Progress">–</span><span class="stat-label">In Progress</span>
+    </a>
+    <a class="stat-card stat-resolved" href="{{ url_for('staff.assigned_complaints', status='Resolved') }}">
+      <span class="stat-value" data-stat="Resolved">–</span><span class="stat-label">Resolved</span>
+    </a>
+    <a class="stat-card stat-closed" href="{{ url_for('staff.assigned_complaints', status='Closed') }}">
+      <span class="stat-value" data-stat="Closed">–</span><span class="stat-label">Closed</span>
+    </a>
+  </div>
+</section>
+
+<div class="detail-layout">
+  <section class="card" aria-labelledby="work-heading">
+    <div class="card-header">
+      <h2 id="work-heading">To work on (oldest first)</h2>
+      <a href="{{ url_for('staff.assigned_complaints') }}">View all</a>
+    </div>
+    <div id="work-list"><p class="loading">Loading…</p></div>
+  </section>
+
+  <section class="card" aria-labelledby="activity-heading">
+    <div class="card-header">
+      <h2 id="activity-heading">Latest updates</h2>
+    </div>
+    <div id="latest-activity"><p class="loading">Loading…</p></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/staff-dashboard.js') }}"></script>
+{% endblock %}

@@ -3,12 +3,14 @@
  *
  * Purpose: Runs the login page (app/templates/login.html): checks the form,
  * signs in with Firebase (auth.js), shows clear error messages, and then
- * sends the student to the dashboard (or the page they wanted to open).
+ * sends the user to the dashboard for their role (or the page they wanted to
+ * open): students to /student/, staff to /staff/.
  *
- * Before leaving this page it asks the SERVER who is logged in
- * (GET /api/student/me). Only if the server accepts the login does the page
- * move on. That also prevents an endless loop between /login and /student/
- * when Firebase accepts a login but the server does not.
+ * Before leaving this page it asks the SERVER who is logged in (GET /api/me).
+ * The role in the answer comes from the database, never from this page. Only
+ * if the server accepts the login does the page move on. That also prevents
+ * an endless loop between /login and the dashboard when Firebase accepts a
+ * login but the server does not.
  *
  * This is an ES module. Text is always shown with textContent (never as
  * HTML), so nothing typed or returned can run as code.
@@ -29,7 +31,8 @@ const continueButton = document.getElementById("continue-button");
 const logoutButton = document.getElementById("logout-button");
 const notice = document.getElementById("login-notice");
 
-const STUDENT_HOME = "/student/";
+// The dashboard of each role. Admin has no pages yet.
+const HOME_BY_ROLE = { Student: "/student/", Staff: "/staff/" };
 const pageParams = new URLSearchParams(window.location.search);
 
 // A simple check only; Firebase does the real check.
@@ -69,45 +72,52 @@ function validate() {
 }
 
 /**
- * Where to go after login: the student page in ?next=..., or the dashboard.
- * Only pages of this site under /student/ are accepted, so a prepared link
+ * Where to go after login: the page in ?next=..., or the role's dashboard
+ * (home). Only pages of this site under home are accepted, so a prepared link
  * cannot use the login page to send somebody to another website.
  */
-function destination() {
+function destination(home) {
   try {
-    const url = new URL(pageParams.get("next") || STUDENT_HOME, window.location.origin);
-    if (url.origin === window.location.origin && url.pathname.startsWith(STUDENT_HOME)) {
+    const url = new URL(pageParams.get("next") || home, window.location.origin);
+    if (url.origin === window.location.origin && url.pathname.startsWith(home)) {
       return url.pathname + url.search;
     }
   } catch (error) {
     /* Not a valid address: use the dashboard. */
   }
-  return STUDENT_HOME;
+  return home;
 }
 
 async function askServer(forceRefresh) {
   const token = await getIdToken(forceRefresh);
-  return fetch("/api/student/me", {
+  return fetch("/api/me", {
     cache: "no-store",
     headers: { Accept: "application/json", Authorization: "Bearer " + token }
   });
 }
 
-/** Returns null if the server accepts this login, or a message if not. */
-async function serverProblem() {
+/**
+ * Ask the server who is logged in. Returns { home } (the dashboard for this
+ * role) if it accepts the login, or { problem } (a message) if not.
+ */
+async function checkWithServer() {
+  const problem = (message) => ({ problem: message });
   try {
     let response = await askServer(false);
     if (response.status === 401) response = await askServer(true); // with a new token
-    if (response.ok) return null;
+    if (response.ok) {
+      const home = HOME_BY_ROLE[(await response.json()).user.role];
+      return home ? { home } : problem("There are no pages for your type of account yet.");
+    }
     if (response.status === 401) {
-      return "Your email and password are correct, but the CampusConnect server could not confirm " +
-        "your login. Please log out and try again. If it keeps happening, contact the university help desk.";
+      return problem("Your email and password are correct, but the CampusConnect server could not confirm " +
+        "your login. Please log out and try again. If it keeps happening, contact the university help desk.");
     }
     const body = await response.json().catch(() => ({}));
-    if (response.status === 403 && body.error) return body.error;
-    return "Sorry, something went wrong on the server. Please try again later.";
+    if (response.status === 403 && body.error) return problem(body.error);
+    return problem("Sorry, something went wrong on the server. Please try again later.");
   } catch (error) {
-    return "Could not reach the CampusConnect server. Please check your connection and try again.";
+    return problem("Could not reach the CampusConnect server. Please check your connection and try again.");
   }
 }
 
@@ -124,7 +134,7 @@ async function showSignedIn(user) {
   notice.hidden = true;
   showError(null);
 
-  const problem = await serverProblem();
+  const { home, problem } = await checkWithServer();
   if (thisVisit !== visit) return;
   if (problem) {
     signedInStatus.textContent = "";
@@ -132,7 +142,7 @@ async function showSignedIn(user) {
     showError(problem);
     return;
   }
-  window.location.replace(destination());
+  window.location.replace(destination(home));
 }
 
 function showSignedOut() {
