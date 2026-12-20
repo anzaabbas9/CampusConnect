@@ -16,11 +16,11 @@ sees everything, but cannot change a complaint's status or write remarks.
 | 1 | Admin login and access rules | Built |
 | 2 | Dashboard, complaints, assignment, staff | Built |
 | 3, step 1 | List of all users, with search and filters | Built |
-| 3, step 2 | Create student and staff users; command `check-users` | Built; tested with one real student account |
+| 3, step 2 | Create student and staff users; command `check-users` | Built; tested with one real student account and one real staff account |
 | 3, step 3 | Edit users, change roles | Built; tested with one real account |
-| 3, step 4 | Activate and deactivate accounts | Built; tested with one real student account |
-| 4 | Departments and categories: add and rename | Built; tested with a temporary database |
-| 5 | Reports: summary, by department, by category | Built; tested with a temporary database |
+| 3, step 4 | Activate and deactivate accounts | Built; tested with one real student account and one real staff account |
+| 4 | Departments and categories: add and rename | Built; tested with a temporary database. Renaming one category was also tested with the real database |
+| 5 | Reports: summary, by department, by category | Built; tested with a temporary database, and read-only with the real database and a real admin login |
 
 ## 1. Run the application
 
@@ -426,7 +426,7 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 
 | Check | How it was tested |
 |---|---|
-| Access rules, search, filters, sorting, details, assignment, disabled accounts, staff editing, "nothing changed" after a refusal, user list, creating users, failures halfway, waiting time for e-mails, editing users, roles, activating and deactivating, `check-users` | **Mocked:** 319 automated tests for all modules (temporary database, simulated login and Firebase) |
+| Access rules, search, filters, sorting, details, assignment, disabled accounts, staff editing, "nothing changed" after a refusal, user list, creating users, failures halfway, waiting time for e-mails, editing users, roles, activating and deactivating, `check-users` | **Mocked:** 367 automated tests for all modules (temporary database, simulated login and Firebase) |
 | The same rules, SQL search, history and row locks | **Real PostgreSQL**, 31 checks, in a transaction that was rolled back; simulated login |
 | Finding out whether an account is active | **Real Firebase**, read-only, with the two accounts of that time. Later also with an account that was really disabled (see the last rows) |
 | All admin pages, filters, assigning, error messages, expired login, logout, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
@@ -438,19 +438,19 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 | Users page: the list, search, filters alone and combined, account status, writing requests refused | **Real Firebase admin login and the real database.** "Inactive" was seen later, while the real test account was deactivated |
 | Creating users: unique e-mail, role and department rules, cleaning up after a refused row, keeping the login of a saved row | **Real PostgreSQL**, 11 checks, rolled back; **simulated** login and Firebase |
 | Create user page: messages, cancel, double click, failed e-mail, waiting time, other roles, mobile layout | Browser, with a temporary database and a **simulated** Firebase |
-| `check-users` | **Real Firebase and real PostgreSQL**, read-only: 4 users in both, all match |
-| Creating a **real** student account without a password, the e-mail from Firebase, choosing a password, the first login | **Real Firebase and the real database**, one account, done by hand on 2026-12-20. Creating a real **staff** account was not tried |
+| `check-users` | **Real Firebase and real PostgreSQL**, read-only: 5 users in both, all match (last run on 2026-12-20) |
+| Creating a **real** student account without a password, the e-mail from Firebase, choosing a password, the first login | **Real Firebase and the real database**, one account, done by hand on 2026-12-20 |
 | Editing users and changing roles: real CHECK rules, history counts, row locks, a failure while saving | **Real PostgreSQL**, 11 checks, rolled back; **simulated** login |
 | Activating and deactivating: the warning, nothing written, reassigning afterwards, a Firebase failure | **Real PostgreSQL**, 10 checks, rolled back; **simulated** login and Firebase |
 | What is sent to Firebase when an account is activated or deactivated | The real Firebase SDK **offline** against a fake server: only the UID and the "disabled" mark |
 | User page: editing, questions, cancel, double click, changed number of complaints, failures, other roles, deactivated person, mobile layout | Browser, with a temporary database and a **simulated** Firebase |
 | Changing a **real** user: the name, the role (Student → Staff → Student), deactivating and activating, with real logins and refused pages | **Passed. Real Firebase and the real database**, one student account, 2026-12-20. Everything was changed back. Results: [user-management-test-plan.md](user-management-test-plan.md#results-2026-12-20) |
 | Looking at real accounts: admin view-only, locked role, warning with the number of complaints, **Cancel** | **Passed. Real Firebase and the real database**, 2026-12-20. Nothing was changed |
-| Creating a real **staff** account; deactivating a staff member who has assigned complaints | **Not tested with real Firebase yet**, only with a simulated Firebase |
-| Departments and categories: rules, numbers, one transaction, `seed-initial-data` after a rename | Temporary SQLite database, simulated login. Adding and renaming were **not tested on the real PostgreSQL database yet**; there, only the list was read |
+| Creating a real **staff** account; deactivating a staff member who has assigned complaints | **Passed. Real Firebase and the real database**, 2026-12-20, one new account and one existing staff member. The new person chose a password and logged in. The deactivated person kept the assigned complaint (1, Resolved), was not offered for assignment, and was offered again after activating; nothing was written to PostgreSQL. Not tried: a login with the deactivated staff account, and reassigning its complaint |
+| Departments and categories: rules, numbers, one transaction, `seed-initial-data` after a rename | Temporary SQLite database, simulated login. On the **real PostgreSQL** database, one category without complaints was renamed and changed back (2026-12-20); only its name changed. Adding, renaming a department, and renaming a category that has complaints were **not tested there yet** |
 | Departments page: forms, questions, cancel, double click, changed numbers, server error, other roles, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
 | Reports: numbers, several earlier assignments, reopened complaints, average, midnight in Pakistan, dates that are not valid | Temporary SQLite database, simulated login. The numbers and dates were also checked on the **real PostgreSQL** database (read-only, 2026-12-20, 2 complaints) and were correct; reassigned and reopened complaints were not among them |
-| Reports page: dates, address bar, error messages, empty period, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
+| Reports page: dates, address bar, error messages, empty period, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library. The dates, the address bar, the message for dates in the wrong order and an empty period were also checked with the **real admin login and the real database** (2026-12-20) |
 
 ## 11. Limits
 

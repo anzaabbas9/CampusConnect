@@ -2,7 +2,9 @@
 
 **State: carried out by hand on 2026-12-20 with one real student account.** The account was created from the website
 without a password, the user chose a password through the e-mail from Firebase, and the first login worked. Afterwards
-`check-users` found 4 users in both systems, all matching. A real **staff** account was not created this way.
+`check-users` found 4 users in both systems, all matching. A real **staff** account was
+created later on the same day: the person chose a password and logged in, and `check-users` found 5 users in both
+systems.
 
 The plan stays here for the next time. Every run creates **one real Firebase account** and sends **one real e-mail**.
 Firebase has no "undo", so it is only done after explicit approval.

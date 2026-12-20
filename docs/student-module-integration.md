@@ -310,7 +310,7 @@ Built on the server side (Part F). In short:
 2. The server verifies the token with the Firebase Admin SDK and returns its `uid` from
    `get_verified_firebase_uid()`.
 3. The API finds the `users` row by `users.firebase_uid` and allows only `role = 'Student'`.
-4. Still open: who creates the `users` row for a new student (O4 in the schema design).
+4. The `users` row of a new student is created by an admin on the website (O4; see `docs/admin-module.md`, Section 5).
 
 ---
 
@@ -336,7 +336,7 @@ Built on the server side (Part F). In short:
 The tables below are the **original** questions (2026-11-23). Their answers are in C0 and in `database/schema-design.md`.
 
 > C1–C4 are kept as a record of what was asked and describe the code of 2026-11-23, not today's. Where they differ from C0, C0 is correct.
-> Still open: S4 (students replying, editing or withdrawing) and who creates `users` rows (second half of M6, decision O4).
+> Still open: S4 (students replying, editing or withdrawing). Decided since then: an admin creates the `users` rows (second half of M6, decision O4).
 
 ### C1. For Member 1 (database)
 
@@ -457,7 +457,7 @@ These are requirements for whoever builds the backend. They do not depend on the
 
 ### E1. Before switching off preview mode
 - [x] The schema is applied to the database, and the field mapping is written down (in B3 and B4; C4 is the original blank worksheet).
-- [ ] Decisions M1–M13, F1–F4, S1–S4 and T1–T7 are answered and recorded in this document. (Open: S4, and who creates `users` rows, O4.)
+- [ ] Decisions M1–M13, F1–F4, S1–S4 and T1–T7 are answered and recorded in this document. (Open: S4.)
 - [x] Member 2 has updated the frontend for any changed field names, status names, the department question (M3) and the list `updates` question (T5).
 - [x] `authHeaders()` sends the agreed token header (F2, F3).
 - [x] `401` / `403` handling is added on the student pages (F4).
@@ -584,16 +584,14 @@ from the **same** Firebase project as the service-account key; otherwise the API
 5. **Project settings → General → Your apps → Web app:** register a web app. Its *public* config (apiKey,
    authDomain, projectId, appId) goes into the four `FIREBASE_WEB_*` variables (F2). It is not a secret and is
    not the service-account key.
-6. **Link each person to the database:** create the person in **Authentication → Users** (or let them sign
-   up), copy their **User UID**, and insert a `users` row with that `firebase_uid`, their `full_name`, `email`
-   and `role` (`Student` with no department, `Staff` with a department, or `Admin`). Who does this for real
-   users is still open (decision O4); until then a correctly logged-in person without a row gets 403.
+6. **Link each person to the database:** An admin creates students and staff on the website, which creates the Firebase
+   account and the corresponding `users` row (`docs/admin-module.md`, Section 5). The first admin is added by hand
+   (Section 1 there). A correctly logged-in person without a `users` row gets 403.
 
 ### F4. What is still to do
 
 | Who | What |
 |---|---|
-| Team | How `users` rows are created for new people (O4). |
 | Team | Should people stay logged in after closing the browser? Firebase does this by default, which is a risk on shared lab computers. |
 
 ### F5. Tests (no real Firebase)

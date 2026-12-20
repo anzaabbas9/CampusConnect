@@ -1,8 +1,8 @@
 # Test plan: changing real users
 
 **State: carried out on 2026-12-20 with the real database and real Firebase. All four parts passed** (see
-[Results](#results-2026-12-20)). Two things are still untested with real Firebase: creating a **staff** account, and
-deactivating a staff member who has assigned complaints.
+[Results](#results-2026-12-20)). Creating a **staff** account and deactivating a staff member who has
+assigned complaints were tested later on the same day (see the end of the results).
 
 The plan stays here for the next time, so its check boxes are empty.
 
@@ -86,10 +86,11 @@ complaints yet. Below it is called "the test account".
 - **Afterwards:** the test account has its old name, is a Student and is Active. All 7 tables were identical to before the
   first test, and `check-users` found 4 users in both systems, all matching, without a note.
 
-**Not tested with real Firebase yet** (only with a simulated Firebase):
+**Tested later on the same day** (real Firebase and the real database):
 
-- Creating a real **staff** account.
-- Deactivating a **staff member who has assigned complaints**. Only the warning and **Cancel** were tried.
+- Creating a real **staff** account: passed. The person chose a password and logged in.
+- Deactivating a **staff member who has assigned complaints**, and activating the account again: passed. The complaint
+  stayed assigned, and nothing was written to PostgreSQL. A login with the deactivated account was not tried.
 
 ## If something goes wrong
 
