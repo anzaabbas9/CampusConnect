@@ -17,8 +17,8 @@ sees everything, but cannot change a complaint's status or write remarks.
 | 2 | Dashboard, complaints, assignment, staff | Built |
 | 3, step 1 | List of all users, with search and filters | Built |
 | 3, step 2 | Create student and staff users; command `check-users` | Built; tested with one real student account |
-| 3, step 3 | Edit users, change roles | Built; real accounts not changed yet |
-| 3, step 4 | Activate and deactivate accounts | Built; tested with a simulated Firebase only |
+| 3, step 3 | Edit users, change roles | Built; tested with one real account |
+| 3, step 4 | Activate and deactivate accounts | Built; tested with one real student account |
 | Later | Categories, departments, reports | Not started |
 
 ## 1. Run the application
@@ -377,14 +377,14 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 |---|---|
 | Access rules, search, filters, sorting, details, assignment, disabled accounts, staff editing, "nothing changed" after a refusal, user list, creating users, failures halfway, waiting time for e-mails, editing users, roles, activating and deactivating, `check-users` | **Mocked:** 319 automated tests for all modules (temporary database, simulated login and Firebase) |
 | The same rules, SQL search, history and row locks | **Real PostgreSQL**, 31 checks, in a transaction that was rolled back; simulated login |
-| Finding out whether an account is active | **Real Firebase**, read-only, with the two existing accounts. Not tried with an account that is really disabled |
+| Finding out whether an account is active | **Real Firebase**, read-only, with the two accounts of that time. Later also with an account that was really disabled (see the last rows) |
 | All admin pages, filters, assigning, error messages, expired login, logout, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
 | Real admin login, dashboard, search, filters, details, staff pages, refused requests, Student and Staff pages refused | **Real Firebase account and the real database** |
 | Real logout: back to the login page; afterwards all admin pages lead to the login page and all admin API requests get `401` | **Real Firebase account and the real database** |
 | Assign and reassign by the real admin to the real staff member; the history names the admin; the previous person loses access | **Real PostgreSQL**, 12 checks with a temporary complaint, rolled back; simulated login. No permanent assignment was made from the admin page yet |
 | User list: access rules, search, filters, account status | **Real PostgreSQL** (read-only connection) and **real Firebase** account status with the three existing accounts; simulated login |
 | Users page: filters, address bar, error messages, other roles, logged out, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library. |
-| Users page: the list, search, filters alone and combined, account status, writing requests refused | **Real Firebase admin login and the real database.** No real account is inactive, so "Inactive" was only seen with simulated data |
+| Users page: the list, search, filters alone and combined, account status, writing requests refused | **Real Firebase admin login and the real database.** "Inactive" was seen later, while the real test account was deactivated |
 | Creating users: unique e-mail, role and department rules, cleaning up after a refused row, keeping the login of a saved row | **Real PostgreSQL**, 11 checks, rolled back; **simulated** login and Firebase |
 | Create user page: messages, cancel, double click, failed e-mail, waiting time, other roles, mobile layout | Browser, with a temporary database and a **simulated** Firebase |
 | `check-users` | **Real Firebase and real PostgreSQL**, read-only: 4 users in both, all match |
@@ -393,7 +393,9 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 | Activating and deactivating: the warning, nothing written, reassigning afterwards, a Firebase failure | **Real PostgreSQL**, 10 checks, rolled back; **simulated** login and Firebase |
 | What is sent to Firebase when an account is activated or deactivated | The real Firebase SDK **offline** against a fake server: only the UID and the "disabled" mark |
 | User page: editing, questions, cancel, double click, changed number of complaints, failures, other roles, deactivated person, mobile layout | Browser, with a temporary database and a **simulated** Firebase |
-| Changing a **real** user, role or account | **Not tested yet:** see [user-management-test-plan.md](user-management-test-plan.md) |
+| Changing a **real** user: the name, the role (Student → Staff → Student), deactivating and activating, with real logins and refused pages | **Passed. Real Firebase and the real database**, one student account, 2026-12-20. Everything was changed back. Results: [user-management-test-plan.md](user-management-test-plan.md#results-2026-12-20) |
+| Looking at real accounts: admin view-only, locked role, warning with the number of complaints, **Cancel** | **Passed. Real Firebase and the real database**, 2026-12-20. Nothing was changed |
+| Creating a real **staff** account; deactivating a staff member who has assigned complaints | **Not tested with real Firebase yet**, only with a simulated Firebase |
 
 ## 11. Limits
 
