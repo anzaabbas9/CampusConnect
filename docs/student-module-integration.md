@@ -162,7 +162,7 @@ All tests run without PostgreSQL and without real Firebase (an in-memory SQLite 
 | `test_firebase_auth.py` | 29 | Starting the Admin SDK, every header and token error, no connection to Firebase, the whole chain through the API, finding disabled accounts |
 | `test_login_page.py` | 14 | Login form, no role choice, only public values in the page, safe `?next=`, no console output |
 | `test_errors_and_headers.py` | 11 | Error pages, JSON errors, security headers, settings without debug mode |
-| `test_seed_statuses.py`, `test_seed_initial_data.py` | 9 + 11 | Seed commands |
+| `test_seed_statuses.py`, `test_seed_initial_data.py` | 9 + 9 | Seed commands |
 
 How to run: G4. What was checked by hand, and how: G6.
 

@@ -3,7 +3,8 @@ tests/test_admin_api.py
 
 Purpose: Automated tests for the Admin API (app/routes/admin.py): who may use
 it, and GET /api/admin/me. Complaints are tested in test_admin_complaints.py,
-staff in test_admin_staff.py and users in the files test_admin_user*.py.
+staff in test_admin_staff.py, users in the files test_admin_user*.py and
+departments in test_admin_departments.py.
 
 Run from the project root, inside the activated virtual environment:
     python -m pytest
@@ -75,6 +76,10 @@ class AdminAuthorizationTest(AdminApiTestCase):
         self.assertIn(("POST", "/api/admin/users"), requests)
         self.assertIn(("PATCH", "/api/admin/users/1"), requests)
         self.assertIn(("PUT", "/api/admin/users/1/account"), requests)
+        self.assertIn(("POST", "/api/admin/departments"), requests)
+        self.assertIn(("PATCH", "/api/admin/departments/1"), requests)
+        self.assertIn(("POST", "/api/admin/departments/1/categories"), requests)
+        self.assertIn(("PATCH", "/api/admin/categories/1"), requests)
         return requests
 
     def assert_every_request_is(self, status_code, body=None, **kwargs):

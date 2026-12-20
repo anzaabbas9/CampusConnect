@@ -19,7 +19,8 @@ sees everything, but cannot change a complaint's status or write remarks.
 | 3, step 2 | Create student and staff users; command `check-users` | Built; tested with one real student account |
 | 3, step 3 | Edit users, change roles | Built; tested with one real account |
 | 3, step 4 | Activate and deactivate accounts | Built; tested with one real student account |
-| Later | Categories, departments, reports | Not started |
+| 4 | Departments and categories: add and rename | Built; tested with a temporary database |
+| Later | Reports | Not started |
 
 ## 1. Run the application
 
@@ -56,6 +57,7 @@ There is no sign-up page, and nobody becomes an admin automatically. This is don
 | Users | `/admin/users` | See all students, staff and admins; search and filter |
 | Create user | `/admin/users/new` | Create a student or staff account (Section 5) |
 | User details | `/admin/users/<id>` | Change the name, department or role; activate or deactivate the account (Section 6). Admins can only be viewed |
+| Departments | `/admin/departments` | Add and rename departments and their categories (Section 6A). Nothing can be deleted |
 
 ### Search and filters (complaints)
 
@@ -269,6 +271,25 @@ active admin can never be deactivated here. Use the Firebase Console if an admin
 | Firebase cannot be asked again | 503 "not known" | Unclear. Nothing is undone or repeated: reload the page to see the state |
 | PostgreSQL fails while an account is activated or deactivated | 500 before, 200 after the change | All reading is done **before** Firebase is changed, and nothing is written. So nothing has to be undone |
 
+## 6A. Departments and categories
+
+A student chooses a **category**. It belongs to one department, and staff of that department handle the complaint.
+
+| Action | Rule |
+|---|---|
+| Add a department | The category "Other" is added in the **same transaction**: both are saved or nothing. Staff are added later on the Users page; until then the page says "No staff yet", because its complaints cannot be assigned |
+| Add a category | Inside one department |
+| Rename | The page shows how many staff members, categories and complaints are affected, and the admin must confirm. The server checks these numbers again; if they have changed, nothing is saved (`409`) |
+| Names | 1 to 100 characters. A department name exists once, a category name once per department. Capital letters and extra spaces make no difference |
+| "Other" | Cannot be renamed, because the lists find it by its name and show it last |
+| Delete, or move a category to another department | Not possible. Complaints must stay with staff of their own department |
+
+**A rename also changes what old complaints show**, because a complaint stores the number of its category, not the name.
+So use it to correct a name, not to give it a new meaning. For a new meaning, add a new category.
+
+**`seed-initial-data`** only fills an **empty** database. As soon as one department exists, it changes nothing, so a
+renamed department or category never comes back under its old name.
+
 ## 7. Who may do what
 
 | | Student | Staff | Admin |
@@ -282,23 +303,25 @@ active admin can never be deactivated here. Use the Firebase Console if an admin
 | Create student and staff users | No | No | **Yes** |
 | Change a role between Student and Staff | No | No | **Yes** |
 | Activate and deactivate students and staff | No | No | **Yes** |
+| Add and rename departments and categories | No | No | **Yes** |
 | Create or change an admin | No | No | No |
-| Delete complaints, assignments, history or users | No | No | No |
+| Delete complaints, assignments, history, users, departments or categories | No | No | No |
 
 How it is protected:
 
 - `require_logged_in_admin()` runs before **every** Admin API request. It checks the Firebase token and then reads
   the role from PostgreSQL. A role sent by the browser or written in the token is ignored.
 - No login → `401`. Any other role, or no CampusConnect account → `403`. Firebase cannot be reached → `503`.
-- The only writing endpoints are "assign", "edit staff", "create user", "edit user", "activate or deactivate" and
-  "send the password e-mail". A test fails if somebody adds another one by accident.
+- The only writing endpoints are "assign", "edit staff", "create user", "edit user", "activate or deactivate", "send the
+  password e-mail", and adding and renaming departments and categories. A test fails if somebody adds another one by
+  accident.
 - The server finds the user to change by the number in the address and reads the role and UID from PostgreSQL. A role,
   UID or e-mail sent by the browser is never trusted.
 - The password e-mail always goes to the address in the database, never to one sent by the browser, and not to admins.
 - The HTML pages contain no data. They are filled from the API after the login check.
 - Text from users is always shown as text, never as HTML, so scripts in a complaint cannot run.
 
-## 8. API (`app/routes/admin.py` and `admin_users.py`)
+## 8. API (`app/routes/admin.py`, `admin_users.py` and `admin_departments.py`)
 
 | Request | Answer |
 |---|---|
@@ -317,6 +340,11 @@ How it is protected:
 | `PATCH /api/admin/users/<id>` | Body `{ "full_name", "role", "department_id" }` → `{ user }`. Send the role only to change it, and the department only for staff |
 | `PUT /api/admin/users/<id>/account` | Body `{ "active": true }` or `{ "active": false, "open_assignments": 2 }` (the number only for staff) → `{ user, changed }` |
 | `POST /api/admin/users/<id>/password-email` | No body → `{ email_sent: true }`, `404`, `429` with `retry_after` (seconds) if it is too soon, or `503` if it could not be sent |
+| `GET /api/admin/departments` | `{ departments }`. Each one has `id`, `name`, `staff`, `complaints` and `categories` (`id`, `name`, `complaints`, `can_rename`) |
+| `POST /api/admin/departments` | Body `{ "name" }` → `201 { department }` |
+| `PATCH /api/admin/departments/<id>` | Body `{ "name", "confirmed": { "staff": 1, "categories": 4, "complaints": 2 } }` → `{ department }`, or `409` with the right numbers in `affected` |
+| `POST /api/admin/departments/<id>/categories` | Body `{ "name" }` → `201 { category }` |
+| `PATCH /api/admin/categories/<id>` | Body `{ "name", "confirmed": { "complaints": 2 } }` → `{ category }`, or `409` as above |
 
 Filters of the complaint list: `?q=` `department=<id>` `category=<id>` `status=<name>` `assigned=yes|no`
 `sort=newest|oldest|updated`. Filters of the user list: `?q=` `role=Student|Staff|Admin` `department=<id>`. A filter
@@ -331,13 +359,14 @@ department cannot change now. A database error is written to the server log; the
 |---|---|
 | `app/routes/admin.py` | Admin pages and Admin API |
 | `app/routes/admin_users.py` | User list, creating and changing users. It uses the blueprints of `admin.py`, so the same login and role check protects it |
+| `app/routes/admin_departments.py` | Departments and categories. It also uses the blueprints of `admin.py` |
 | `app/assign.py` | `assign_complaint()`: the only place that writes assignments. Also counts open assignments and checks the department rule |
 | `app/user_accounts.py` | Creates an account in Firebase and PostgreSQL, activates and deactivates it, password e-mail, command `check-users` |
 | `app/firebase_auth.py` | `inactive_firebase_uids()`: which accounts are disabled or deleted |
 | `app/templates/admin_*.html` | Layout and pages |
 | `app/static/js/admin-common.js` | Login check, API requests, shared helpers |
 | `app/static/js/admin-*.js` | One script per page |
-| `app/static/css/admin.css` | Tables only; everything else comes from `student.css` |
+| `app/static/css/admin.css` | Tables and the small forms of the Departments page; everything else comes from `student.css` |
 | `tests/test_admin_*.py` | Tests |
 
 ## 10. Testing
@@ -353,7 +382,7 @@ They use a temporary database and a simulated login, so they never touch real da
 Only the Admin Module:
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests/test_admin_api.py tests/test_admin_pages.py tests/test_admin_complaints.py tests/test_admin_staff.py tests/test_admin_users.py tests/test_admin_user_creation.py tests/test_admin_user_edit.py tests/test_admin_user_account.py
+.venv\Scripts\python.exe -m pytest tests/test_admin_api.py tests/test_admin_pages.py tests/test_admin_complaints.py tests/test_admin_staff.py tests/test_admin_users.py tests/test_admin_departments.py tests/test_admin_user_creation.py tests/test_admin_user_edit.py tests/test_admin_user_account.py
 ```
 
 ### By hand
@@ -396,10 +425,13 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 | Changing a **real** user: the name, the role (Student → Staff → Student), deactivating and activating, with real logins and refused pages | **Passed. Real Firebase and the real database**, one student account, 2026-12-20. Everything was changed back. Results: [user-management-test-plan.md](user-management-test-plan.md#results-2026-12-20) |
 | Looking at real accounts: admin view-only, locked role, warning with the number of complaints, **Cancel** | **Passed. Real Firebase and the real database**, 2026-12-20. Nothing was changed |
 | Creating a real **staff** account; deactivating a staff member who has assigned complaints | **Not tested with real Firebase yet**, only with a simulated Firebase |
+| Departments and categories: rules, numbers, one transaction, `seed-initial-data` after a rename | Temporary SQLite database, simulated login. Adding and renaming were **not tested on the real PostgreSQL database yet**; there, only the list was read |
+| Departments page: forms, questions, cancel, double click, changed numbers, server error, other roles, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
 
 ## 11. Limits
 
-- Categories, departments and reports belong to later steps.
+- Reports belong to a later step.
+- Who renamed a department or category, and the old name, is only in the server log.
 - The complaint list and the user list are not divided into pages. This is fine for a university project, not for many thousands of rows.
 - If two admins reassign the same complaint one after the other, the last one counts. Both are in the history.
 - If the connection breaks while PostgreSQL is still saving a new user, the check for the row could come a moment too

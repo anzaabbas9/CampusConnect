@@ -16,7 +16,8 @@ from flask import Flask
 from app.errors import init_error_pages
 from app.extensions import db, migrate
 from app.firebase_auth import init_firebase
-from app.routes import admin_users  # noqa: F401  (adds its routes to the Admin blueprints)
+# These two add their routes to the Admin blueprints.
+from app.routes import admin_departments, admin_users  # noqa: F401
 from app.routes.admin import admin_api_bp, admin_bp
 from app.routes.pages import pages_bp
 from app.routes.staff import staff_api_bp, staff_bp
@@ -90,7 +91,7 @@ def create_app(config_class=Config):
 
     # 6. Register command-line commands (run with "flask --app run.py ...").
     #    seed-statuses inserts the four complaint statuses if they are missing.
-    #    seed-initial-data inserts the starting departments and categories.
+    #    seed-initial-data fills an empty database with departments and categories.
     #    assign-complaint assigns a complaint to a staff member.
     #    check-users compares the users table with Firebase (read-only).
     from app.assign import assign_complaint_command

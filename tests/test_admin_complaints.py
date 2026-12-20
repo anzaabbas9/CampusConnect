@@ -339,6 +339,10 @@ class AdminRestrictionsTest(AdminComplaintsTestCase):
             ("PATCH", "/api/admin/users/<int:user_id>"),
             ("PUT", "/api/admin/users/<int:user_id>/account"),
             ("POST", "/api/admin/users/<int:user_id>/password-email"),
+            ("POST", "/api/admin/departments"),
+            ("PATCH", "/api/admin/departments/<int:department_id>"),
+            ("POST", "/api/admin/departments/<int:department_id>/categories"),
+            ("PATCH", "/api/admin/categories/<int:category_id>"),
         })
 
     def test_complaints_and_history_cannot_be_changed_or_deleted(self):

@@ -6,14 +6,14 @@ and university staff can view, assign, and resolve them. Each complaint keeps a
 history of complaint updates, all stored in a PostgreSQL database.
 
 > **Status:** The Student Module and the Staff Module are finished. The Admin Module has a dashboard, complaint
-> management, staff pages and user management (create, edit, change roles, activate and deactivate); categories and
-> reports are still to come.
+> management, staff pages, user management (create, edit, change roles, activate and deactivate), departments and
+> categories; reports are still to come.
 
 | Module | What it does | Documentation |
 |---|---|---|
 | Student | Submit complaints and follow their progress | [student-module-integration.md](docs/student-module-integration.md) |
 | Staff | Work on assigned complaints: notes and status changes | [staff-module.md](docs/staff-module.md) |
-| Admin | See all complaints, assign them to staff, manage staff and users | [admin-module.md](docs/admin-module.md) |
+| Admin | See all complaints, assign them to staff, manage staff, users, departments and categories | [admin-module.md](docs/admin-module.md) |
 
 ## Features
 

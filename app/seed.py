@@ -10,9 +10,12 @@ Purpose: Inserts the starting data the app needs. There are two commands:
 Run them from the project root, inside the activated virtual environment.
 
 Both commands are safe to run as many times as you like:
-- Records are looked up by NAME, never by a hard-coded id.
-- Only missing records are inserted, so duplicates are never created.
-- Existing records are checked, and NEVER changed or deleted.
+- seed-statuses inserts only the statuses that are missing.
+- seed-initial-data only fills an EMPTY database. As soon as one department
+  exists, it does nothing. An admin may have renamed a department or category,
+  and the database does not remember old names. If the command looked for
+  "missing" names, it would bring the old ones back as duplicates.
+- Existing records are NEVER changed or deleted.
 - Everything happens in ONE transaction. If any problem is found, nothing is
   saved (rollback) and the command stops with a clear error.
 
@@ -20,11 +23,9 @@ This file never creates tables (no db.create_all()). The tables come from
 Flask-Migrate ("flask db upgrade").
 """
 
-from collections import Counter
-
 import click
 from flask.cli import with_appcontext
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
@@ -204,8 +205,8 @@ def seed_statuses_command():
 # ===========================================================================
 
 # The starting help-desk structure: (department name, its category names).
-# Admins can add more departments and categories later; this command leaves
-# any record that is not in this list alone.
+# Used only once, for an empty database. After that, the admin adds and renames
+# departments and categories on the website (app/routes/admin_departments.py).
 INITIAL_DEPARTMENTS = (
     ("Computer Science", (
         "Lab equipment issue",
@@ -245,154 +246,25 @@ class InitialDataSeedError(SeedError):
     """Seeding departments/categories stopped. Nothing was saved."""
 
 
-def _same_name_key(name):
-    """A version of a name for spotting near-duplicates.
-
-    'Computer  science ' and 'Computer Science' give the same key, so the
-    command notices them instead of inserting a second, almost identical row.
-    """
-    return " ".join(name.split()).casefold()
-
-
-def _load_departments_and_categories():
-    """Read both tables.
-
-    Returns:
-        departments: {department name: Department row}
-        categories:  {(department name, category name): Category row}
-    """
-    departments = {row.name: row for row in db.session.scalars(select(Department))}
-    rows = db.session.execute(
-        select(Category, Department.name).join(
-            Department, Category.department_id == Department.id
-        )
-    )
-    categories = {(dept_name, cat.name): cat for cat, dept_name in rows}
-    return departments, categories
-
-
-def _find_initial_data_conflicts(departments, categories):
-    """Compare the existing rows with INITIAL_DEPARTMENTS.
-
-    Returns a list of conflict messages (empty when there are none).
-    Missing records and extra records (not in the list) are NOT conflicts.
-
-    A conflict is an existing record that clashes with the starting
-    structure, so inserting the planned record would create a confusing
-    near-duplicate:
-      1. A department with the same name but different capitals/spaces.
-      2. A category in the right department with the same name but
-         different capitals/spaces.
-      3. A category that the starting structure puts in ONE department
-         (every name except "Other") but that already exists in a different
-         department.
-    """
-    conflicts = []
-
-    # Department name keys -> the real existing names.
-    dept_by_key = {}
-    for name in departments:
-        dept_by_key.setdefault(_same_name_key(name), []).append(name)
-
-    # Category name keys -> the departments where they already exist.
-    cat_locations = {}
-    for dept_name, cat_name in categories:
-        cat_locations.setdefault(_same_name_key(cat_name), []).append(
-            (dept_name, cat_name)
-        )
-
-    # Category names that belong to exactly one planned department.
-    name_counts = Counter(
-        _same_name_key(cat) for _, cats in INITIAL_DEPARTMENTS for cat in cats
-    )
-
-    for dept_name, category_names in INITIAL_DEPARTMENTS:
-        # Rule 1: department spelled differently.
-        if dept_name not in departments:
-            for existing in dept_by_key.get(_same_name_key(dept_name), []):
-                conflicts.append(
-                    f"Department '{existing}' already exists and differs from "
-                    f"the planned department '{dept_name}' only in capital "
-                    "letters or spaces."
-                )
-
-        for cat_name in category_names:
-            if (dept_name, cat_name) in categories:
-                continue  # exact match: already exists, nothing to check
-            key = _same_name_key(cat_name)
-            for existing_dept, existing_cat in cat_locations.get(key, []):
-                if existing_dept == dept_name:
-                    # Rule 2: category spelled differently in its department.
-                    conflicts.append(
-                        f"Category '{existing_cat}' in department "
-                        f"'{dept_name}' differs from the planned category "
-                        f"'{cat_name}' only in capital letters or spaces."
-                    )
-                elif name_counts[key] == 1:
-                    # Rule 3: category is in a different department.
-                    conflicts.append(
-                        f"Category '{existing_cat}' already exists in "
-                        f"department '{existing_dept}', but the starting "
-                        f"structure puts '{cat_name}' in '{dept_name}'."
-                    )
-
-    return conflicts
-
-
 def seed_initial_data():
-    """Insert any missing departments and categories, in one transaction.
+    """Insert the starting departments and categories, in one transaction.
 
-    Returns a list with one entry per planned department, in order:
-        (department name, department created?, [(category name, created?), ...])
+    Returns INITIAL_DEPARTMENTS if they were inserted now, or an empty tuple
+    if the database already has departments (then nothing is changed). Every
+    category belongs to a department, so there is no need to check both tables.
 
-    Raises InitialDataSeedError (after a rollback, so nothing is saved) if an
-    existing record conflicts with INITIAL_DEPARTMENTS or the database
-    reports an error.
+    Raises InitialDataSeedError (after a rollback, so nothing is saved) if the
+    database reports an error.
     """
 
     def work():
-        # 1. Read what is already there and check it before changing anything.
-        departments, categories = _load_departments_and_categories()
-        conflicts = _find_initial_data_conflicts(departments, categories)
-        if conflicts:
-            raise InitialDataSeedError(conflicts)
-
-        # 2. Insert only the missing departments and categories.
-        #    New categories are linked to their department object, so no
-        #    department id is ever written by hand.
-        results = []
-        for dept_name, category_names in INITIAL_DEPARTMENTS:
-            department = departments.get(dept_name)
-            dept_created = department is None
-            if dept_created:
-                department = Department(name=dept_name)
-                db.session.add(department)
-
-            category_results = []
-            for cat_name in category_names:
-                cat_created = (dept_name, cat_name) not in categories
-                if cat_created:
-                    db.session.add(Category(name=cat_name, department=department))
-                category_results.append((cat_name, cat_created))
-
-            results.append((dept_name, dept_created, category_results))
-
-        # 3. Send the inserts to the database (still inside the transaction)
-        #    and confirm every planned department and category is present.
-        db.session.flush()
-        departments, categories = _load_departments_and_categories()
-        missing = [
-            f"'{cat_name}' in '{dept_name}'"
-            for dept_name, category_names in INITIAL_DEPARTMENTS
-            for cat_name in category_names
-            if dept_name not in departments
-            or (dept_name, cat_name) not in categories
-        ]
-        if missing:
-            raise InitialDataSeedError(
-                ["After inserting, these are still missing: " + ", ".join(missing)]
-            )
-        return results
+        if db.session.scalar(select(func.count()).select_from(Department)):
+            return ()
+        for name, category_names in INITIAL_DEPARTMENTS:
+            db.session.add(Department(
+                name=name, categories=[Category(name=c) for c in category_names]
+            ))
+        return INITIAL_DEPARTMENTS
 
     return _run_in_transaction(work, InitialDataSeedError)
 
@@ -400,25 +272,24 @@ def seed_initial_data():
 @click.command("seed-initial-data")
 @with_appcontext
 def seed_initial_data_command():
-    """Insert the starting departments and categories if they are missing."""
+    """Insert the starting departments and categories into an empty database."""
     click.echo("Seeding departments and categories...")
 
     try:
-        results = seed_initial_data()
+        created = seed_initial_data()
     except InitialDataSeedError as error:
         _stop_with_problems(error)
 
-    counts = Counter()
-    for dept_name, dept_created, category_results in results:
-        click.echo(f"  Department {dept_name}: {_outcome(dept_created)}")
-        counts["dept_created" if dept_created else "dept_existing"] += 1
-        for cat_name, cat_created in category_results:
-            click.echo(f"    Category {cat_name}: {_outcome(cat_created)}")
-            counts["cat_created" if cat_created else "cat_existing"] += 1
-
+    if not created:
+        click.echo(
+            "Nothing was changed: there are departments already, and an admin may "
+            "have renamed them. Add or rename departments and categories on the "
+            "website (Admin -> Departments)."
+        )
+        return
+    for name, category_names in created:
+        click.echo(f"  Department {name}: " + ", ".join(category_names))
     click.echo(
-        f"Done: departments {counts['dept_created']} created, "
-        f"{counts['dept_existing']} already existed; "
-        f"categories {counts['cat_created']} created, "
-        f"{counts['cat_existing']} already existed."
+        f"Done: {len(created)} departments and "
+        f"{sum(len(names) for _, names in created)} categories created."
     )
