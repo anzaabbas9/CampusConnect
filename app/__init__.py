@@ -13,6 +13,7 @@ from flask import Flask
 
 from app.extensions import db, migrate
 from app.firebase_auth import init_firebase
+from app.routes.admin import admin_api_bp, admin_bp
 from app.routes.pages import pages_bp
 from app.routes.staff import staff_api_bp, staff_bp
 from app.routes.student import student_api_bp, student_bp
@@ -68,6 +69,8 @@ def create_app(config_class=Config):
     app.register_blueprint(student_api_bp)  # Student API (/api/student/...)
     app.register_blueprint(staff_bp)  # Staff Module pages (/staff/...)
     app.register_blueprint(staff_api_bp)  # Staff API (/api/staff/...)
+    app.register_blueprint(admin_bp)  # Admin Module pages (/admin/...)
+    app.register_blueprint(admin_api_bp)  # Admin API (/api/admin/...)
     app.register_blueprint(users_api_bp)  # Who is logged in (/api/me)
 
     # 6. Register command-line commands (run with "flask --app run.py ...").

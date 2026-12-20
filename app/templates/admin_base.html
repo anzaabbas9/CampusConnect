@@ -1,0 +1,67 @@
+<!-- app/templates/admin_base.html
+     Purpose: Shared layout for all Admin Module pages (header, navigation,
+     login check, footer). Each admin page "extends" this file and fills in
+     its "block" sections (title, content, scripts).
+     The look comes from student.css, which all modules share. admin.css adds
+     only what the other modules do not have (tables). -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin{% endblock %} · CampusConnect</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+{# data-auth="checking" hides the page content (student.css) until
+   admin-common.js has confirmed the login. #}
+<body data-auth="checking">
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('admin.dashboard') }}">
+        <span class="brand-mark" aria-hidden="true">CC</span>
+        <span class="brand-text">CampusConnect <small>Admin</small></span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false"
+              aria-controls="main-nav" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav id="main-nav" class="main-nav" aria-label="Admin navigation">
+        <a href="{{ url_for('admin.dashboard') }}"
+           {% if active_page == 'dashboard' %}class="active" aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{{ url_for('admin.complaints') }}"
+           {% if active_page == 'complaints' %}class="active" aria-current="page"{% endif %}>Complaints</a>
+        <a href="{{ url_for('admin.staff_list') }}"
+           {% if active_page == 'staff' %}class="active" aria-current="page"{% endif %}>Staff</a>
+        <span class="nav-user" data-admin-name></span>
+        <button type="button" class="btn btn-secondary" id="logout-button">Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container auth-checking" role="status">
+    <p class="loading">Checking your login…</p>
+    <noscript><p class="alert alert-error">Please switch on JavaScript to use CampusConnect.</p></noscript>
+  </div>
+
+  <main id="main" class="container page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">CampusConnect · Smart University Help Desk</div>
+  </footer>
+
+  <!-- Firebase login (auth.js) and its PUBLIC web config. Never put the
+       service-account key or any other secret here. -->
+  <script type="application/json" id="firebase-web-config">{{ firebase_web_config|tojson }}</script>
+  <script type="module" id="auth-module" src="{{ url_for('static', filename='js/auth.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/admin-common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -54,7 +54,7 @@ like one that does not exist (`404`). After a reassignment the previous staff me
 
 | # | Decision |
 |---|---|
-| 1 | Until the Admin Module exists, complaints are assigned with the command `assign-complaint` (Section 4). |
+| 1 | Complaints are assigned by an admin ([admin-module.md](admin-module.md)) or with the command `assign-complaint` (Section 4). |
 | 2 | Only the status changes in the table in Section 1 are allowed. **Closed is final.** |
 | 3 | A note is required when a complaint is changed to **Resolved**. Otherwise a note, a status change, or both. |
 | 4 | There are no private notes: the student can read every note, and the form says so. |
@@ -68,8 +68,8 @@ like one that does not exist (`404`). After a reassignment the previous staff me
 ### Login by role
 1. Firebase checks the e-mail and password in the browser.
 2. `login.js` asks `GET /api/me`. The server verifies the token and reads the role from the `users` table.
-3. Students go to `/student/`, staff to `/staff/`. `?next=` is followed only inside the pages of that role.
-   Admin accounts see a message, because they have no pages yet.
+3. Students go to `/student/`, staff to `/staff/`, admins to `/admin/`. `?next=` is followed only inside the pages
+   of that role.
 
 This only chooses which page to **open**. The Student API and the Staff API check the role again on every request.
 
@@ -103,6 +103,9 @@ while saving, so an update and a reassignment cannot happen at the same moment.
 
 ## 4. Assigning a complaint
 
+Normally an admin does this on the complaint's page ([admin-module.md](admin-module.md), Section 3). There is also a
+command, which is useful when there is no admin account yet:
+
 ```powershell
 .venv\Scripts\python.exe -m flask --app run.py assign-complaint 2 staff.member@university.edu
 ```
@@ -110,17 +113,10 @@ while saving, so an update and a reassignment cannot happen at the same moment.
 `2` is the complaint number. Running it again with another staff member **reassigns** the complaint and keeps the
 old assignment as history. The command refuses (and changes nothing) if:
 - the complaint does not exist or is closed;
-- the person is not Staff, or works in a different department from the complaint's category.
+- the person is not Staff, or works in a different department from the complaint's category;
+- the person's Firebase account is disabled or deleted.
 
-**For the Admin Module:** call the same function from the admin route. It checks all the rules above.
-
-```python
-from app.assign import AssignmentError, assign_complaint
-
-assign_complaint(complaint_id, staff_user, assigned_by=admin_user)
-```
-
-The route only has to check that the caller is an Admin, and show the message of an `AssignmentError`.
+The admin page and the command both use `assign_complaint()` in `app/assign.py`, so the rules exist only once.
 The command leaves `assigned_by` empty, because nobody is logged in there.
 
 ## 5. Adding a staff account
@@ -186,6 +182,5 @@ Tip: one browser keeps one login per address. Use a private window for the secon
 
 ## 8. Not included
 
-- Admin pages for assigning complaints and managing users.
 - Private staff notes (these would need a new database column).
 - E-mail or other notifications, and file attachments.

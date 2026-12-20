@@ -77,7 +77,7 @@ class LoginPageTest(unittest.TestCase):
         script = (STATIC_JS / "login.js").read_text(encoding="utf-8")
         self.assertIn('fetch("/api/me"', script)
         # The server's role decides which dashboard opens.
-        self.assertIn('{ Student: "/student/", Staff: "/staff/" }', script)
+        self.assertIn('{ Student: "/student/", Staff: "/staff/", Admin: "/admin/" }', script)
         # ?next= may only lead to this site's own pages for that role.
         self.assertIn("url.origin === window.location.origin", script)
         self.assertIn("url.pathname.startsWith(home)", script)

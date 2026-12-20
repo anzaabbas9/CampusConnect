@@ -3,7 +3,8 @@ app/assign.py
 
 Purpose: Assigns a complaint to a staff member.
 
-There is no Admin Module yet, so complaints are assigned with a command:
+It is used by the Admin Module (app/routes/admin.py), which passes the
+logged-in admin as assigned_by, and by this command:
 
     flask --app run.py assign-complaint 2 sara@university.edu
 
@@ -11,13 +12,11 @@ Run it from the project root, inside the activated virtual environment.
 Running it again with another staff member REASSIGNS the complaint: the old
 assignment is kept as history, and the previous staff member loses access.
 
-FOR THE FUTURE ADMIN MODULE: call assign_complaint() from the admin route and
-pass the logged-in admin as assigned_by. All rules are checked here, so the
-route only has to check that the caller is an Admin.
-
 Rules (database/schema-design.md, Section 3.6 and D5):
 - the assignee is a Staff user of the department the complaint belongs to;
 - a Closed complaint cannot be assigned;
+- the assignee's Firebase account must not be disabled or deleted (checked by
+  the Admin route and by the command, before assign_complaint() is called);
 - assigned_by, if given, is a Staff or Admin user.
 """
 
@@ -27,6 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
+from app.firebase_auth import inactive_firebase_uids
 from app.models import Assignment, Complaint, User
 
 
@@ -60,6 +60,10 @@ def _assign(complaint_id, staff, assigned_by):
         raise AssignmentError(f"Complaint #{complaint_id} does not exist.")
     if complaint.status.name == "Closed":
         raise AssignmentError(f"Complaint #{complaint_id} is closed.")
+    if staff is not None:
+        # Read the staff member again and lock the row too, so that the
+        # department cannot be changed while the complaint is being assigned.
+        db.session.refresh(staff, with_for_update=True)
     if staff is None or staff.role != "Staff":
         raise AssignmentError("Complaints can only be assigned to a Staff user.")
     if staff.department_id != complaint.category.department_id:
@@ -99,6 +103,13 @@ def assign_complaint_command(complaint_id, staff_email):
         staff = db.session.scalar(select(User).where(func.lower(User.email) == email))
         if staff is None:
             raise AssignmentError(f"There is no user with the e-mail {email}.")
+        inactive = inactive_firebase_uids([staff.firebase_uid])
+        if inactive:
+            raise AssignmentError(
+                f"The account of {staff.full_name} is disabled or deleted in Firebase."
+            )
+        if inactive is None:
+            click.echo("Warning: the account could not be checked in Firebase.", err=True)
         assignment = assign_complaint(complaint_id, staff)
     except AssignmentError as error:
         raise click.ClickException(f"{error} Nothing was changed.") from error

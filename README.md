@@ -5,11 +5,18 @@ Students can submit complaints (for example IT, hostel, exams, or fee issues),
 and university staff can view, assign, and resolve them. Each complaint keeps a
 history of complaint updates, all stored in a PostgreSQL database.
 
-> **Status:** Early setup. The folder structure is in place; application code has not been written yet.
+> **Status:** The Student Module and the Staff Module are finished. The Admin Module has a dashboard, complaint
+> management and staff pages; adding users, categories and reports are still to come.
 
-## Planned Features
+| Module | What it does | Documentation |
+|---|---|---|
+| Student | Submit complaints and follow their progress | [student-module-integration.md](docs/student-module-integration.md) |
+| Staff | Work on assigned complaints: notes and status changes | [staff-module.md](docs/staff-module.md) |
+| Admin | See all complaints, assign them to staff, manage staff | [admin-module.md](docs/admin-module.md) |
 
-- Secure login and sign-up with Firebase Authentication
+## Features
+
+- Secure login with Firebase Authentication (accounts are created in the Firebase Console; there is no sign-up page)
 - Role-based access: Student, Staff, Admin
 - Submit, view, and track complaints
 - Complaint categories, departments, and statuses
@@ -43,7 +50,7 @@ Passwords are handled by Firebase and are never stored in our database.
 
 ## Database Design (PostgreSQL)
 
-The planned tables are:
+The tables are:
 
 | # | Table | What it stores |
 |---|---|---|
@@ -55,8 +62,8 @@ The planned tables are:
 | 6 | `assignments` | Which staff member is responsible for which complaint |
 | 7 | `complaint_updates` | Progress notes and status changes added to a complaint over time |
 
-Exact columns, keys, and relationships will be finalised in the ER diagram
-(kept in the `database/` folder) before the models are written.
+The columns, keys and relationships are explained, with an ER diagram, in
+[database/schema-design.md](database/schema-design.md).
 
 ## Project Structure
 
@@ -67,11 +74,15 @@ CampusConnect/
 │   ├── extensions.py        # Database and migration objects
 │   ├── models.py            # Database tables (7 tables, see Database Design)
 │   ├── firebase_auth.py     # Firebase token verification
+│   ├── assign.py            # Assigning complaints to staff
+│   ├── seed.py              # Starting data (statuses, departments, categories)
 │   ├── routes/              # URL handlers (pages + API)
 │   ├── templates/           # HTML pages
 │   └── static/              # CSS, JavaScript, images
-├── database/                # ER diagram, sample data, SQL notes
-├── docs/                    # Project report and screenshots
+├── database/                # Database design and ER diagram
+├── docs/                    # One document per module
+├── migrations/              # Database migrations (Flask-Migrate)
+├── tests/                   # Automated tests (pytest)
 ├── config.py                # App settings (read from .env)
 ├── run.py                   # Starts the server
 ├── requirements.txt         # Python packages
@@ -79,11 +90,43 @@ CampusConnect/
 └── README.md
 ```
 
-The `migrations/` folder will be generated later by Flask-Migrate.
-
 ## Setup
 
-Setup instructions will be added once packages are installed and the app is built.
+You need Python, PostgreSQL and a Firebase project. Run these commands in PowerShell, in the project folder.
+
+1. Install the packages:
+
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+2. Create an empty PostgreSQL database called `campusconnect`.
+3. Copy `.env.example` to `.env` and fill in your own values. The Firebase steps are in
+   [student-module-integration.md](docs/student-module-integration.md), Part F.
+4. Create the tables and the starting data:
+
+   ```powershell
+   .venv\Scripts\python.exe -m flask --app run.py db upgrade
+   .venv\Scripts\python.exe -m flask --app run.py seed-statuses
+   .venv\Scripts\python.exe -m flask --app run.py seed-initial-data
+   ```
+
+5. Add the people: create each one in the Firebase Console, then add a row to the `users` table with their
+   User UID and role.
+6. Start the application and open `http://localhost:5000/login`:
+
+   ```powershell
+   .venv\Scripts\python.exe run.py
+   ```
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest
+```
+
+The tests use a temporary database and a simulated Firebase. They never change real data.
 
 ## Security Notes
 

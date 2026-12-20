@@ -4,7 +4,7 @@
  * Purpose: Runs the login page (app/templates/login.html): checks the form,
  * signs in with Firebase (auth.js), shows clear error messages, and then
  * sends the user to the dashboard for their role (or the page they wanted to
- * open): students to /student/, staff to /staff/.
+ * open): students to /student/, staff to /staff/, admins to /admin/.
  *
  * Before leaving this page it asks the SERVER who is logged in (GET /api/me).
  * The role in the answer comes from the database, never from this page. Only
@@ -31,8 +31,8 @@ const continueButton = document.getElementById("continue-button");
 const logoutButton = document.getElementById("logout-button");
 const notice = document.getElementById("login-notice");
 
-// The dashboard of each role. Admin has no pages yet.
-const HOME_BY_ROLE = { Student: "/student/", Staff: "/staff/" };
+// The dashboard of each role.
+const HOME_BY_ROLE = { Student: "/student/", Staff: "/staff/", Admin: "/admin/" };
 const pageParams = new URLSearchParams(window.location.search);
 
 // A simple check only; Firebase does the real check.

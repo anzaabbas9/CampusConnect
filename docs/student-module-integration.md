@@ -158,7 +158,7 @@ All tests run without PostgreSQL and without real Firebase (an in-memory SQLite 
 |---|---|---|
 | `test_student_pages.py` | 17 | Pages, navigation, sample data kept separate, content hidden until the login is checked, no secrets in pages, no broken links |
 | `test_student_api.py` | 33 | 401/403, ownership (another student's complaint is 404), JSON format, every validation rule, rollback, unusual numbers and text, no editing or deleting, duplicate and foreign-key rules |
-| `test_firebase_auth.py` | 23 | Starting the Admin SDK, every header and token error, the whole chain through the API |
+| `test_firebase_auth.py` | 27 | Starting the Admin SDK, every header and token error, the whole chain through the API, finding disabled accounts |
 | `test_login_page.py` | 13 | Login form, no role choice, only public values in the page, safe `?next=`, no console output |
 | `test_seed_statuses.py`, `test_seed_initial_data.py` | 9 + 11 | Seed commands |
 
@@ -328,7 +328,7 @@ Built on the server side (Part F). In short:
 | Status names (M5) | Open, In Progress, Resolved, Closed (seeded and CHECK-enforced). |
 | Internal notes (M11, S2) | The schema has no internal notes. |
 | Page protection (T3), 2026-12-19 | In the browser: the content is hidden until `GET /api/student/me` accepts the login; otherwise `/login`. No cookies, so no CSRF risk (D7). The API is the real protection. |
-| After login (T4), 2026-12-19 | Students go to the page they wanted (`?next=`, only `/student/...` of this site) or to `/student/`. Staff go to `/staff/` since the Staff Module was added (see `docs/staff-module.md`). Admin has no pages yet. |
+| After login (T4), 2026-12-19 | Students go to the page they wanted (`?next=`, only `/student/...` of this site) or to `/student/`. Staff go to `/staff/` since the Staff Module was added (see `docs/staff-module.md`), and admins to `/admin/` since the Admin Module was added (see `docs/admin-module.md`). |
 
 The tables below are the **original** questions (2026-11-23). Their answers are in C0 and in `database/schema-design.md`.
 

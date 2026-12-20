@@ -8,9 +8,11 @@ Uses an in-memory SQLite database, never the real PostgreSQL database.
 """
 
 from datetime import datetime
+from unittest import mock
 
 from sqlalchemy import select
 
+from app import assign
 from app.assign import AssignmentError, assign_complaint
 from app.extensions import db
 from app.models import Assignment
@@ -74,6 +76,13 @@ class AssignComplaintTest(StudentApiTestCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("is assigned to Sara Malik (Computer Science)", result.output)
         self.assertEqual(self.history()[0].staff_id, self.staff.id)
+
+    def test_command_refuses_a_disabled_account(self):
+        with mock.patch.object(assign, "inactive_firebase_uids", return_value={"uid-staff"}):
+            result = self.run_command(self.complaint.id, "uid-staff@uni.test")
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("disabled or deleted", result.output)
+        self.assertEqual(self.history(), [])
 
     def test_command_explains_problems(self):
         for email, message in (("nobody@uni.test", "no user with the e-mail"),

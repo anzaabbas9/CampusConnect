@@ -1,0 +1,42 @@
+/*
+ * app/static/css/admin.css
+ * Purpose: What only the Admin Module needs: tables and a wider filter row.
+ * Colours and all other styles come from student.css.
+ */
+
+/* ---------- Tables ----------
+ * Small screens first: every row is a card, with the heading (data-label)
+ * next to each value. From 860px it is a normal table. */
+.data-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.data-table thead { display: none; }
+.data-table, .data-table tbody, .data-table tr { display: block; }
+.data-table tr { padding: .85rem 0; border-top: 1px solid var(--color-border); }
+.data-table tr:first-child { border-top: 0; }
+.data-table td {
+  display: grid; grid-template-columns: 8.5rem 1fr; gap: .75rem;
+  padding: .2rem 0; overflow-wrap: anywhere;
+}
+.data-table td::before { content: attr(data-label); color: var(--color-muted); font-size: .85rem; }
+
+@media (min-width: 860px) {
+  .data-table { display: table; }
+  .data-table thead { display: table-header-group; }
+  .data-table tbody { display: table-row-group; }
+  .data-table tr { display: table-row; }
+  .data-table th, .data-table td {
+    display: table-cell; padding: .65rem .5rem; text-align: left; vertical-align: top;
+  }
+  .data-table th { color: var(--color-muted); font-size: .8rem; font-weight: 600; }
+  .data-table td { border-top: 1px solid var(--color-border); overflow-wrap: break-word; }
+  .data-table td::before { content: none; }
+  .data-table tbody tr:hover { background: var(--color-bg); }
+}
+
+/* Nobody is assigned yet / the account cannot log in. */
+.not-assigned { color: var(--color-muted); font-style: italic; }
+.badge-disabled { background: var(--color-danger-soft); color: var(--color-danger); }
+
+/* Up to six filters: three in a row. */
+@media (min-width: 640px) {
+  .filters.filters-admin { grid-template-columns: repeat(3, 1fr); }
+}

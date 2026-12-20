@@ -4,7 +4,7 @@ app/firebase_auth.py
 Purpose: Verifies Firebase ID tokens sent by the browser, using the Firebase
 Admin SDK (Member 3).
 
-Two functions are used by the rest of the app:
+These functions are used by the rest of the app:
 
     init_firebase(app)
         Called once by create_app(). Starts the Firebase Admin SDK with the
@@ -13,6 +13,10 @@ Two functions are used by the rest of the app:
     verify_bearer_token(authorization_header)
         Takes the request's "Authorization" header ("Bearer <ID token>") and
         returns the VERIFIED Firebase uid, or None.
+
+    inactive_firebase_uids(uids)
+        Tells which of these accounts cannot log in, because they were
+        disabled or deleted in the Firebase Console.
 
 How a request is checked
 ------------------------
@@ -193,7 +197,39 @@ def verify_bearer_token(authorization_header):
 
 
 # ---------------------------------------------------------------------------
-# 3. Public web-app settings for the browser (login page)
+# 3. Accounts that cannot log in
+# ---------------------------------------------------------------------------
+def inactive_firebase_uids(uids):
+    """Return the set of uids that are disabled or deleted in Firebase.
+
+    The database has no "active" column: an account is switched off in the
+    Firebase Console, and then its login is refused (see above). Returns None
+    if Firebase cannot be asked. Nothing is changed in Firebase.
+    """
+    uids = sorted(set(uids))
+    if not uids:
+        return set()
+    firebase_app = current_app.extensions.get(EXTENSION_KEY)
+    if firebase_app is None:
+        return None
+    active = set()
+    try:
+        for start in range(0, len(uids), 100):  # Firebase allows 100 at a time
+            result = auth.get_users(
+                [auth.UidIdentifier(uid) for uid in uids[start:start + 100]],
+                app=firebase_app,
+            )
+            active.update(user.uid for user in result.users if not user.disabled)
+    except Exception as error:  # noqa: BLE001 - the caller decides what to do
+        current_app.logger.error(
+            "Could not check accounts in Firebase (%s).", type(error).__name__
+        )
+        return None
+    return set(uids) - active
+
+
+# ---------------------------------------------------------------------------
+# 4. Public web-app settings for the browser (login page)
 # ---------------------------------------------------------------------------
 # Firebase Web SDK option name -> setting in config.py / .env.
 # Only these PUBLIC values are ever sent to the browser. The service-account

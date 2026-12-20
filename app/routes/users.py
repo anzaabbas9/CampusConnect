@@ -6,7 +6,7 @@ Purpose: JSON API for the logged-in user's own account and role.
     GET /api/me  -> { "user": { "full_name", "email", "role" } }
 
 The login page asks this after a Firebase login, to open the right pages for
-the role: students go to /student/, staff go to /staff/.
+the role: students go to /student/, staff to /staff/, admins to /admin/.
 
 The role is read from the users table. It is never taken from the browser or
 from the token, and it cannot be changed here. This answer only decides which

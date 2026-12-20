@@ -223,6 +223,57 @@ class VerifyBearerTokenTest(unittest.TestCase):
 
 
 # ===========================================================================
+# inactive_firebase_uids()
+# ===========================================================================
+class InactiveFirebaseUidsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.app = create_app(FirebaseTestConfig)
+        self.app.extensions["firebase_admin"] = FAKE_FIREBASE_APP  # "configured"
+        self.context = self.app.app_context()
+        self.context.push()
+        self.addCleanup(self.context.pop)
+        patcher = mock.patch.object(firebase_auth.auth, "get_users")
+        self.get_users = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def firebase_has(self, accounts):
+        """accounts: {uid: disabled}. Other uids do not exist in Firebase."""
+        def get_users(identifiers, app):
+            self.assertIs(app, FAKE_FIREBASE_APP)
+            self.assertLessEqual(len(identifiers), 100)
+            return mock.Mock(users=[
+                mock.Mock(uid=i.uid, disabled=accounts[i.uid])
+                for i in identifiers if i.uid in accounts
+            ])
+        self.get_users.side_effect = get_users
+
+    def test_disabled_and_deleted_accounts(self):
+        self.firebase_has({"uid-active": False, "uid-disabled": True})
+        self.assertEqual(
+            firebase_auth.inactive_firebase_uids(["uid-active", "uid-disabled", "uid-deleted"]),
+            {"uid-disabled", "uid-deleted"})
+
+    def test_more_than_100_accounts(self):
+        uids = [f"uid-{number}" for number in range(250)]
+        self.firebase_has(dict.fromkeys(uids[1:], False))
+        self.assertEqual(firebase_auth.inactive_firebase_uids(uids), {"uid-0"})
+        self.assertEqual(self.get_users.call_count, 3)
+
+    def test_nobody_to_check(self):
+        self.assertEqual(firebase_auth.inactive_firebase_uids([]), set())
+        self.get_users.assert_not_called()
+
+    def test_none_when_firebase_cannot_be_asked(self):
+        self.get_users.side_effect = RuntimeError("secret detail")
+        with self.assertLogs(self.app.logger, "ERROR") as logs:
+            self.assertIsNone(firebase_auth.inactive_firebase_uids(["uid-active"]))
+        self.assertNotIn("secret detail", "\n".join(logs.output))
+        self.app.extensions["firebase_admin"] = None
+        self.assertIsNone(firebase_auth.inactive_firebase_uids(["uid-active"]))
+
+
+# ===========================================================================
 # 3. The whole chain: token -> verified uid -> users row -> database role
 # ===========================================================================
 class StudentApiWithFirebaseTest(StudentApiTestCase):
