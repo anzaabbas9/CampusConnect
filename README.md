@@ -6,17 +6,18 @@ and university staff can view, assign, and resolve them. Each complaint keeps a
 history of complaint updates, all stored in a PostgreSQL database.
 
 > **Status:** The Student Module and the Staff Module are finished. The Admin Module has a dashboard, complaint
-> management and staff pages; adding users, categories and reports are still to come.
+> management, staff pages and user management (create, edit, change roles, activate and deactivate); categories and
+> reports are still to come.
 
 | Module | What it does | Documentation |
 |---|---|---|
 | Student | Submit complaints and follow their progress | [student-module-integration.md](docs/student-module-integration.md) |
 | Staff | Work on assigned complaints: notes and status changes | [staff-module.md](docs/staff-module.md) |
-| Admin | See all complaints, assign them to staff, manage staff | [admin-module.md](docs/admin-module.md) |
+| Admin | See all complaints, assign them to staff, manage staff and users | [admin-module.md](docs/admin-module.md) |
 
 ## Features
 
-- Secure login with Firebase Authentication (accounts are created in the Firebase Console; there is no sign-up page)
+- Secure login with Firebase Authentication (an admin creates the accounts; there is no sign-up page)
 - Role-based access: Student, Staff, Admin
 - Submit, view, and track complaints
 - Complaint categories, departments, and statuses
@@ -112,8 +113,8 @@ You need Python, PostgreSQL and a Firebase project. Run these commands in PowerS
    .venv\Scripts\python.exe -m flask --app run.py seed-initial-data
    ```
 
-5. Add the people: create each one in the Firebase Console, then add a row to the `users` table with their
-   User UID and role.
+5. Add the first admin by hand: [admin-module.md](docs/admin-module.md), Section 1. The admin then creates the students
+   and staff on the website.
 6. Start the application and open `http://localhost:5000/login`:
 
    ```powershell

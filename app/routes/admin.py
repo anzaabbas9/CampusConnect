@@ -1,7 +1,7 @@
 """
 app/routes/admin.py
 
-Purpose: Everything for the Admin Module:
+Purpose: The Admin Module (users are in app/routes/admin_users.py):
 
 1. HTML pages  (blueprint "admin", URL prefix /admin)
        /admin/                        -> Admin dashboard
@@ -24,7 +24,7 @@ Purpose: Everything for the Admin Module:
 An admin can read every complaint and decide WHO works on it. There is no
 endpoint for changing a complaint's status, adding a remark, or editing or
 deleting complaints or history: that work is done by staff
-(app/routes/staff.py). Nobody's role can be changed here.
+(app/routes/staff.py).
 
 AUTHENTICATION AND ACCESS
 -------------------------
@@ -33,7 +33,7 @@ ONLY from a verified Firebase ID token, and the ROLE comes from the users
 table. Nobody can become an Admin through the browser or through a token.
 
 require_logged_in_admin() runs before EVERY Admin API request, so a new
-endpoint in this file is protected automatically.
+endpoint of this blueprint is protected automatically.
 
 The HTML pages contain no data: they are empty shells that admin-common.js
 fills from the API after it has checked the login.
@@ -44,7 +44,7 @@ from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import aliased, selectinload
 
-from app.assign import AssignmentError, assign_complaint
+from app.assign import AssignmentError, assign_complaint, department_locked
 from app.extensions import db
 from app.firebase_auth import firebase_web_config, inactive_firebase_uids
 from app.models import (
@@ -81,8 +81,18 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 admin_bp.after_request(_do_not_store)
 
 
-# A staff member's name: same limit as the database column.
+# A person's name: same limit as the database column users.full_name.
 NAME_MAX = 100
+
+
+def check_name(value):
+    """Return (cleaned name, error message or None) for a name from a form."""
+    name = " ".join(value.replace("\x00", "").split()) if isinstance(value, str) else ""
+    if not _has_letter(name):
+        return name, "Please enter the name."
+    if len(name) > NAME_MAX:
+        return name, f"The name must be {NAME_MAX} characters or fewer."
+    return name, None
 
 
 def render_admin_page(template_name, **context):
@@ -597,22 +607,17 @@ def api_update_staff(staff_id):
     """
     body = request.get_json(silent=True)
     body = body if isinstance(body, dict) else {}
-    name = body.get("full_name")
-    name = " ".join(name.replace("\x00", "").split()) if isinstance(name, str) else ""
+    name, name_error = check_name(body.get("full_name"))
     department_id = _to_id(body.get("department_id"))
 
     errors = {}
-    if not _has_letter(name):
-        errors["full_name"] = "Please enter the name."
-    elif len(name) > NAME_MAX:
-        errors["full_name"] = f"The name must be {NAME_MAX} characters or fewer."
+    if name_error:
+        errors["full_name"] = name_error
     if department_id is None or db.session.get(Department, department_id) is None:
         errors["department_id"] = "Please choose a department."
     if errors:
         return jsonify(error="Please correct the form.", errors=errors), 400
 
-    # Lock the user: assign_complaint() locks the same row, so no complaint
-    # can be assigned to this person while the department is changing.
     staff = None
     if staff_id <= MAX_DB_INTEGER:
         staff = db.session.scalar(
@@ -624,24 +629,12 @@ def api_update_staff(staff_id):
         return jsonify(error="Staff member not found."), 404
 
     if staff.department_id != department_id:
-        running = db.session.scalar(
-            select(func.count())
-            .select_from(Assignment)
-            .join(Complaint, Assignment.complaint_id == Complaint.id)
-            .join(Status, Complaint.status_id == Status.id)
-            .where(
-                Assignment.staff_id == staff.id,
-                Assignment.unassigned_at.is_(None),
-                Status.name != "Closed",
-            )
-        )
-        if running:
+        reason = department_locked(staff.id)
+        if reason:
             db.session.rollback()  # also releases the lock
-            return jsonify(errors={"department_id": (
-                "The department cannot be changed while complaints that are not "
-                f"closed are assigned to this person ({running}). Please "
-                "reassign them first."
-            )}, error="The department was not changed."), 409
+            return jsonify(
+                error="The department was not changed.", errors={"department_id": reason}
+            ), 409
         staff.department_id = department_id
     staff.full_name = name
     db.session.commit()

@@ -9,7 +9,7 @@
  * It works like staff-common.js but is a separate file, so that changing the
  * admin pages cannot break the student or staff pages.
  *
- * API (app/routes/admin.py):
+ * API (app/routes/admin.py and admin_users.py):
  *   GET   /api/admin/me                          -> { admin: { full_name, email } }
  *   GET   /api/admin/dashboard                   -> { total, by_status, unassigned, staff, latest }
  *   GET   /api/admin/complaint-options           -> { departments, categories, statuses }
@@ -19,8 +19,15 @@
  *   GET   /api/admin/staff                       -> { staff, departments }
  *   GET   /api/admin/staff/<id>                  -> { staff }
  *   PATCH /api/admin/staff/<id>                  -> { staff }
+ *   GET   /api/admin/users?...                   -> { users, total }
+ *   POST  /api/admin/users                       -> 201 { user, email_sent }
+ *   GET   /api/admin/users/<id>                  -> { user }
+ *   PATCH /api/admin/users/<id>                  -> { user }
+ *   PUT   /api/admin/users/<id>/account          -> { user, changed }
+ *   POST  /api/admin/users/<id>/password-email   -> { email_sent }
  * 400 = not valid, 401 = not logged in, 403 = not an admin, 404 = not found,
- * 409 = not possible now, 500 and 503 = server problem (all with { error }).
+ * 409 = not possible now, 429 = too soon, 500 and 503 = server problem (all
+ * with { error }).
  */
 
 const AdminApp = (function () {
@@ -271,9 +278,9 @@ const AdminApp = (function () {
     return el("span", { className: "badge badge-" + status.toLowerCase().replace(/ /g, "-"), text: status });
   }
 
-  // Can this staff member log in? (Firebase account)
+  // Can this person log in? (Firebase account)
   function accountBadge(account) {
-    const look = { Active: "badge-resolved", Disabled: "badge-disabled" }[account] || "badge-closed";
+    const look = { Active: "badge-resolved", Disabled: "badge-disabled", Inactive: "badge-disabled" }[account] || "badge-closed";
     return el("span", { className: "badge " + look, text: account });
   }
 
@@ -283,6 +290,10 @@ const AdminApp = (function () {
 
   function staffUrl(id) {
     return "/admin/staff/" + encodeURIComponent(id);
+  }
+
+  function userUrl(id) {
+    return "/admin/users/" + encodeURIComponent(id);
   }
 
   /** 1, "complaint" -> "1 complaint";  2, "complaint" -> "2 complaints" */
@@ -388,7 +399,7 @@ const AdminApp = (function () {
   // Public interface used by the page scripts.
   return {
     ApiError, request,
-    el, clear, plural, formatDate, formatDateTime, statusBadge, accountBadge, complaintUrl, staffUrl,
+    el, clear, plural, formatDate, formatDateTime, statusBadge, accountBadge, complaintUrl, staffUrl, userUrl,
     table, detailList, emptyState, errorMessage, showMessage, saveErrorText,
     readFilters, writeFilters, addOptions
   };

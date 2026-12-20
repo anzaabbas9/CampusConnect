@@ -23,6 +23,9 @@ class AdminPagesTest(unittest.TestCase):
         "/admin/complaints/5": "admin-complaint-detail.js",
         "/admin/staff": "admin-staff.js",
         "/admin/staff/5": "admin-staff-detail.js",
+        "/admin/users": "admin-users.js",
+        "/admin/users/new": "admin-user-new.js",
+        "/admin/users/5": "admin-user-detail.js",
     }
 
     def setUp(self):
@@ -60,6 +63,7 @@ class AdminPagesTest(unittest.TestCase):
     def test_detail_pages_pass_the_id_to_the_script(self):
         self.assertIn('data-complaint-id="5"', self.html("/admin/complaints/5"))
         self.assertIn('data-staff-id="5"', self.html("/admin/staff/5"))
+        self.assertIn('data-user-id="5"', self.html("/admin/users/5"))
         self.assertEqual(self.client.get("/admin/complaints/abc").status_code, 404)
 
     def test_pages_are_not_kept_and_contain_no_secrets(self):

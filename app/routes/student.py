@@ -443,7 +443,14 @@ def api_create_complaint():
     if errors:
         return jsonify(errors=errors), 400
 
+    # Read the role again and lock the row until the complaint is saved: an
+    # admin can change a role only for a user without complaints.
     student = g.current_student
+    db.session.refresh(student, with_for_update={"read": True})
+    if student.role != "Student":
+        db.session.rollback()  # release the lock
+        return _auth_error(403, "Only students can use this page.")
+
     open_status = db.session.scalar(
         select(Status).where(Status.name == INITIAL_STATUS_NAME)
     )

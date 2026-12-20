@@ -27,7 +27,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.firebase_auth import inactive_firebase_uids
-from app.models import Assignment, Complaint, User
+from app.models import Assignment, Complaint, Status, User
 
 
 class AssignmentError(Exception):
@@ -90,6 +90,36 @@ def _assign(complaint_id, staff, assigned_by):
     db.session.add(assignment)
     complaint.updated_at = func.now()
     return assignment
+
+
+def count_open_assignments(user_id):
+    """How many complaints that are not closed are assigned to this person now."""
+    return db.session.scalar(
+        select(func.count())
+        .select_from(Assignment)
+        .join(Complaint, Assignment.complaint_id == Complaint.id)
+        .join(Status, Complaint.status_id == Status.id)
+        .where(
+            Assignment.staff_id == user_id,
+            Assignment.unassigned_at.is_(None),
+            Status.name != "Closed",
+        )
+    )
+
+
+def department_locked(user_id):
+    """Why this person's department cannot change now, or None if it can.
+
+    Lock the user's row first: assign_complaint() locks the same row, so no
+    complaint can be assigned to this person in the meantime.
+    """
+    count = count_open_assignments(user_id)
+    if not count:
+        return None
+    return (
+        "The department cannot be changed while complaints that are not closed are "
+        f"assigned to this person ({count}). Please reassign them first."
+    )
 
 
 @click.command("assign-complaint")

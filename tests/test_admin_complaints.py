@@ -335,6 +335,10 @@ class AdminRestrictionsTest(AdminComplaintsTestCase):
         self.assertEqual(writing, {
             ("POST", "/api/admin/complaints/<int:complaint_id>/assignments"),
             ("PATCH", "/api/admin/staff/<int:staff_id>"),
+            ("POST", "/api/admin/users"),
+            ("PATCH", "/api/admin/users/<int:user_id>"),
+            ("PUT", "/api/admin/users/<int:user_id>/account"),
+            ("POST", "/api/admin/users/<int:user_id>/password-email"),
         })
 
     def test_complaints_and_history_cannot_be_changed_or_deleted(self):

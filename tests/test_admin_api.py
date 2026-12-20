@@ -2,8 +2,8 @@
 tests/test_admin_api.py
 
 Purpose: Automated tests for the Admin API (app/routes/admin.py): who may use
-it, and GET /api/admin/me. Complaints are tested in test_admin_complaints.py
-and staff in test_admin_staff.py.
+it, and GET /api/admin/me. Complaints are tested in test_admin_complaints.py,
+staff in test_admin_staff.py and users in the files test_admin_user*.py.
 
 Run from the project root, inside the activated virtual environment:
     python -m pytest
@@ -21,6 +21,7 @@ from app import firebase_auth
 from app.extensions import db
 from app.models import User
 from app.routes import admin as admin_routes
+from app.routes import admin_users as admin_users_routes
 from app.routes import staff as staff_routes
 from app.routes import student as student_routes
 from app.routes import users as users_routes
@@ -36,13 +37,14 @@ class AdminApiTestCase(StudentApiTestCase):
     def setUp(self):
         super().setUp()
         self.inactive = set()
-        patcher = mock.patch.object(
-            admin_routes, "inactive_firebase_uids",
-            side_effect=lambda uids: None if self.inactive is None
-            else self.inactive & set(uids),
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for module in (admin_routes, admin_users_routes):
+            patcher = mock.patch.object(
+                module, "inactive_firebase_uids",
+                side_effect=lambda uids: None if self.inactive is None
+                else self.inactive & set(uids),
+            )
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def login_as(self, firebase_uid):
         """TEST-ONLY: pretend Firebase verified this uid, for every API."""
@@ -69,6 +71,10 @@ class AdminAuthorizationTest(AdminApiTestCase):
         self.assertIn(("GET", "/api/admin/me"), requests)
         self.assertIn(("POST", "/api/admin/complaints/1/assignments"), requests)
         self.assertIn(("PATCH", "/api/admin/staff/1"), requests)
+        self.assertIn(("GET", "/api/admin/users"), requests)
+        self.assertIn(("POST", "/api/admin/users"), requests)
+        self.assertIn(("PATCH", "/api/admin/users/1"), requests)
+        self.assertIn(("PUT", "/api/admin/users/1/account"), requests)
         return requests
 
     def assert_every_request_is(self, status_code, body=None, **kwargs):

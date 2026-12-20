@@ -36,6 +36,10 @@
 .not-assigned { color: var(--color-muted); font-style: italic; }
 .badge-disabled { background: var(--color-danger-soft); color: var(--color-danger); }
 
+/* Deactivate an account. */
+.btn-danger { background: var(--color-danger); color: #fff; }
+.btn-danger:hover { filter: brightness(.9); color: #fff; }
+
 /* Up to six filters: three in a row. */
 @media (min-width: 640px) {
   .filters.filters-admin { grid-template-columns: repeat(3, 1fr); }

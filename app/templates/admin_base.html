@@ -38,6 +38,8 @@
            {% if active_page == 'complaints' %}class="active" aria-current="page"{% endif %}>Complaints</a>
         <a href="{{ url_for('admin.staff_list') }}"
            {% if active_page == 'staff' %}class="active" aria-current="page"{% endif %}>Staff</a>
+        <a href="{{ url_for('admin.user_list') }}"
+           {% if active_page == 'users' %}class="active" aria-current="page"{% endif %}>Users</a>
         <span class="nav-user" data-admin-name></span>
         <button type="button" class="btn btn-secondary" id="logout-button">Log out</button>
       </nav>

@@ -1,0 +1,52 @@
+<!-- app/templates/admin_users.html
+     Purpose: All users (students, staff and admins), with search and filters.
+     Filled in by static/js/admin-users.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Users{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Users</h1>
+    <p>Everyone with a CampusConnect account. An inactive account cannot log in.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">Create user</a>
+</div>
+
+<section class="card">
+  <form class="filters filters-admin" id="filters" role="search" aria-label="Filter users">
+    <div>
+      <label for="filter-search">Search</label>
+      <input type="search" id="filter-search" name="q" maxlength="100"
+             placeholder="Name or e-mail" autocomplete="off">
+    </div>
+    <div>
+      <label for="filter-role">Role</label>
+      <select id="filter-role" name="role">
+        <option value="">All roles</option>
+        {% for role in roles %}
+        <option value="{{ role }}">{{ role }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="filter-department">Department (staff only)</label>
+      <select id="filter-department" name="department">
+        <option value="">All departments</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="card-header">
+    <p class="results-summary" id="results-summary" aria-live="polite">Loading…</p>
+    <button type="button" class="btn-link" id="clear-filters" hidden>Clear filters</button>
+  </div>
+
+  <div id="user-results"><p class="loading">Loading…</p></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-users.js') }}"></script>
+{% endblock %}

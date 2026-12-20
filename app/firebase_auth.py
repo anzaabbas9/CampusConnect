@@ -202,9 +202,10 @@ def verify_bearer_token(authorization_header):
 def inactive_firebase_uids(uids):
     """Return the set of uids that are disabled or deleted in Firebase.
 
-    The database has no "active" column: an account is switched off in the
-    Firebase Console, and then its login is refused (see above). Returns None
-    if Firebase cannot be asked. Nothing is changed in Firebase.
+    The database has no "active" column: an admin switches an account off in
+    Firebase (set_account_active() in app/user_accounts.py), and then its login
+    is refused (see above). Returns None if Firebase cannot be asked. Nothing
+    is changed in Firebase here.
     """
     uids = sorted(set(uids))
     if not uids:

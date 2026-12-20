@@ -23,6 +23,9 @@
         ["Account", AdminApp.accountBadge(s.account)],
         ["Active complaints", String(s.active_complaints)],
         ["Added", formatDate(s.created_at)]
+      ]),
+      el("div", { className: "form-actions" }, [
+        el("a", { href: AdminApp.userUrl(s.id), text: "Change the role, or activate or deactivate the account" })
       ])
     ]);
   }
