@@ -97,6 +97,7 @@ Body of the `POST`:
 | `401` / `403` | Not logged in / not a registered staff member |
 | `404` | Does not exist, or is not assigned to this staff member |
 | `409` | The complaint has changed since the page was opened, or it is closed. Nothing was saved. |
+| `503` | Firebase cannot be reached, so the login could not be checked. Nothing was saved. |
 
 The history row, the new status and `updated_at` are saved in **one transaction**. The complaint row is locked
 while saving, so an update and a reassignment cannot happen at the same moment.

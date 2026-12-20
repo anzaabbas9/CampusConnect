@@ -289,7 +289,7 @@ How it is protected:
 
 - `require_logged_in_admin()` runs before **every** Admin API request. It checks the Firebase token and then reads
   the role from PostgreSQL. A role sent by the browser or written in the token is ignored.
-- No login → `401`. Any other role, or no CampusConnect account → `403`.
+- No login → `401`. Any other role, or no CampusConnect account → `403`. Firebase cannot be reached → `503`.
 - The only writing endpoints are "assign", "edit staff", "create user", "edit user", "activate or deactivate" and
   "send the password e-mail". A test fails if somebody adds another one by accident.
 - The server finds the user to change by the number in the address and reads the role and UID from PostgreSQL. A role,

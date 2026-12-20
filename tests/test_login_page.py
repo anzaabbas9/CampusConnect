@@ -64,14 +64,22 @@ class LoginPageTest(unittest.TestCase):
         self.assertIn('type="email"', html)
         self.assertIn('type="password"', html)
         self.assertIn('id="logout-button"', html)
-        self.assertIn('type="module" src="/static/js/login.js"', html)
+        self.assertIn('type="module" id="login-module" src="/static/js/login.js"', html)
         self.assertNotIn("Firebase is not configured", html)
 
     def test_every_element_used_by_login_js_exists(self):
         _, html = get_login(Configured)
-        script = (STATIC_JS / "login.js").read_text(encoding="utf-8")
-        for element_id in re.findall(r'getElementById\("([^"]+)"\)', script):
-            self.assertIn('id="%s"' % element_id, html)
+        for name in ("login.js", "login-offline.js"):
+            script = (STATIC_JS / name).read_text(encoding="utf-8")
+            for element_id in re.findall(r'getElementById\("([^"]+)"\)', script):
+                self.assertIn('id="%s"' % element_id, html)
+
+    def test_message_for_a_missing_connection_is_ready_before_login_js(self):
+        _, html = get_login(Configured)
+        self.assertRegex(html, r'<div id="login-offline"[^>]* hidden>')
+        self.assertLess(html.index("js/login-offline.js"), html.index("js/login.js"))
+        # Without a Firebase config the page already shows another message.
+        self.assertNotIn("login-offline.js", get_login(NotConfigured)[1])
 
     def test_login_js_only_continues_after_the_server_accepts_the_login(self):
         script = (STATIC_JS / "login.js").read_text(encoding="utf-8")
@@ -108,7 +116,7 @@ class LoginPageTest(unittest.TestCase):
 
     def test_login_scripts_are_served(self):
         client = create_app(NotConfigured).test_client()
-        for name in ("firebase-init.js", "auth.js", "login.js"):
+        for name in ("firebase-init.js", "auth.js", "login.js", "login-offline.js"):
             response = client.get("/static/js/" + name)
             self.assertEqual(response.status_code, 200, name)
             self.assertIn("javascript", response.content_type, name)

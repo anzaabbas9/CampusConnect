@@ -75,6 +75,8 @@ CampusConnect/
 │   ├── extensions.py        # Database and migration objects
 │   ├── models.py            # Database tables (7 tables, see Database Design)
 │   ├── firebase_auth.py     # Firebase token verification
+│   ├── errors.py            # Error pages and JSON errors
+│   ├── security_headers.py  # Security headers for every answer
 │   ├── assign.py            # Assigning complaints to staff
 │   ├── seed.py              # Starting data (statuses, departments, categories)
 │   ├── routes/              # URL handlers (pages + API)
@@ -121,6 +123,15 @@ You need Python, PostgreSQL and a Firebase project. Run these commands in PowerS
    .venv\Scripts\python.exe run.py
    ```
 
+### Settings for a demo
+
+- Set `FLASK_DEBUG=0` in `.env` and restart the server. With `1`, an error page shows program code and internal details.
+  Use `1` only on your own computer while you change the code.
+- The login needs an **internet connection** (Firebase). Without it, the pages say that the login service cannot be
+  reached.
+- `python run.py` is a development server and answers only on your own computer. Before CampusConnect goes online, it
+  needs HTTPS, a production web server, and a PostgreSQL user that has only the rights the app needs.
+
 ## Tests
 
 ```powershell
@@ -133,3 +144,5 @@ The tests use a temporary database and a simulated Firebase. They never change r
 
 - Never commit `.env` or Firebase service account JSON files.
 - Copy `.env.example` to `.env` and fill in your own values locally.
+- The browser loads scripts only from this site and from Firebase (`app/security_headers.py`). Keep scripts and styles
+  in files under `app/static/`; code written directly in a page is blocked.

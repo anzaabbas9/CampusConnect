@@ -9,8 +9,11 @@ Using one (instead of a global app object) makes it easy to create apps with
 different settings later, for example a separate app for automated tests.
 """
 
+import logging
+
 from flask import Flask
 
+from app.errors import init_error_pages
 from app.extensions import db, migrate
 from app.firebase_auth import init_firebase
 from app.routes import admin_users  # noqa: F401  (adds its routes to the Admin blueprints)
@@ -19,6 +22,7 @@ from app.routes.pages import pages_bp
 from app.routes.staff import staff_api_bp, staff_bp
 from app.routes.student import student_api_bp, student_bp
 from app.routes.users import users_api_bp
+from app.security_headers import init_security_headers
 from config import Config
 
 # Settings the app cannot run without, and the .env variable each one comes from.
@@ -37,6 +41,12 @@ def create_app(config_class=Config):
 
     # 2. Load the settings from config.py.
     app.config.from_object(config_class)
+
+    #    Without debug mode, Flask writes only warnings and errors to the
+    #    server log. Our "info" messages are needed too: they record who
+    #    changed, activated or deactivated an account.
+    if not app.debug:
+        app.logger.setLevel(logging.INFO)
 
     # 3. Stop early with a clear message if a required setting is missing,
     #    instead of failing later with a confusing error.
@@ -73,6 +83,10 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)  # Admin Module pages (/admin/...)
     app.register_blueprint(admin_api_bp)  # Admin API (/api/admin/...)
     app.register_blueprint(users_api_bp)  # Who is logged in (/api/me)
+
+    #    Error pages, and security headers for every answer.
+    init_error_pages(app)
+    init_security_headers(app)
 
     # 6. Register command-line commands (run with "flask --app run.py ...").
     #    seed-statuses inserts the four complaint statuses if they are missing.

@@ -181,6 +181,11 @@ const StaffApp = (function () {
             error.body.error || "Only staff can use this page.",
             [button("Log out", "btn-secondary", logout)]);
         }
+        if (error instanceof ApiError && error.status === 503 && error.body.error) {
+          // The server cannot reach Firebase, so it could not check the login.
+          return blockPage("Service not available", error.body.error,
+            [button("Try again", "btn-primary", () => window.location.reload())]);
+        }
         return blockPage("Something went wrong",
           "We could not load your account. Please check your internet connection and try again.",
           [button("Try again", "btn-primary", () => window.location.reload())]);

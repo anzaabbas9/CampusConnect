@@ -107,6 +107,7 @@ How real mode works:
   - `200`: the name is shown (header and "Welcome back, ...") and the page appears;
   - nobody logged in, or `401`: go to `/login?next=<this page>` (with `reason=expired` if a login ended);
   - `403`: the server's message and a **Log out** button;
+  - `503`: "Service not available" and **Try again** (the server cannot reach Firebase);
   - no connection or `500`: "Something went wrong" and **Try again**.
 - **Every request** sends `Authorization: Bearer <token>` with a current token from `auth.js` (`authHeaders()`).
   On `401` the token is renewed and the request is sent once more. Tokens are never stored or logged by our code.
@@ -158,8 +159,9 @@ All tests run without PostgreSQL and without real Firebase (an in-memory SQLite 
 |---|---|---|
 | `test_student_pages.py` | 17 | Pages, navigation, sample data kept separate, content hidden until the login is checked, no secrets in pages, no broken links |
 | `test_student_api.py` | 33 | 401/403, ownership (another student's complaint is 404), JSON format, every validation rule, rollback, unusual numbers and text, no editing or deleting, duplicate and foreign-key rules |
-| `test_firebase_auth.py` | 27 | Starting the Admin SDK, every header and token error, the whole chain through the API, finding disabled accounts |
-| `test_login_page.py` | 13 | Login form, no role choice, only public values in the page, safe `?next=`, no console output |
+| `test_firebase_auth.py` | 29 | Starting the Admin SDK, every header and token error, no connection to Firebase, the whole chain through the API, finding disabled accounts |
+| `test_login_page.py` | 14 | Login form, no role choice, only public values in the page, safe `?next=`, no console output |
+| `test_errors_and_headers.py` | 11 | Error pages, JSON errors, security headers, settings without debug mode |
 | `test_seed_statuses.py`, `test_seed_initial_data.py` | 9 + 11 | Seed commands |
 
 How to run: G4. What was checked by hand, and how: G6.
@@ -292,6 +294,7 @@ dates as text.
 | 404 | Complaint not found or not owned | `{"error": "Complaint not found."}` |
 | 500 | Database error (rolled back; details only in the server log) | `{"error": "Sorry, something went wrong. Please try again later."}` |
 | 500 | The `Open` status is missing (run `seed-statuses`) | `{"error": "Sorry, complaints cannot be submitted right now."}` |
+| 503 | Firebase cannot be reached, so the login could not be checked. Nothing was saved. | `{"error": "The login service cannot be reached right now, ..."}` |
 
 ### B6. Server-side validation
 
@@ -516,7 +519,8 @@ browser: Authorization: Bearer <Firebase ID token>
    │           auth.verify_id_token(token, check_revoked=True,
    │                                clock_skew_seconds=10)
    │             invalid / expired / revoked / disabled
-   │             / wrong project / keys unreachable     ──> None ──> 401
+   │             / wrong project                        ──> None ──> 401
+   │             Firebase cannot be reached             ──> FirebaseUnavailable ──> 503
    │           returns the token's verified "uid"
    │
    ├─ users row WHERE firebase_uid = uid
@@ -531,7 +535,8 @@ browser: Authorization: Bearer <Firebase ID token>
 - No `users` row is ever created automatically, and nobody is ever given Admin automatically.
 - Passwords are handled by Firebase only. CampusConnect stores only `users.firebase_uid`.
 - **Fail closed:** if Firebase is not configured, the app still starts, logs a warning, and refuses every
-  login with 401. Tokens and key-file contents are never written to the log.
+  login with 401. If Firebase is configured but cannot be reached, every request is refused with 503, because the
+  login itself may be fine. Tokens and key-file contents are never written to the log.
 
 ### F2. Server configuration
 
@@ -596,7 +601,7 @@ from the **same** Firebase project as the service-account key; otherwise the API
 - `tests/test_firebase_auth.py` mocks the Firebase Admin SDK (`initialize_app`, `credentials.Certificate`,
   `auth.verify_id_token`). It covers: starting the SDK (not configured, missing file, broken file, reuse,
   relative path), every header and token error (missing, malformed, invalid, expired, revoked, disabled,
-  keys unreachable, no uid), and the whole chain through the Student API (valid student, unknown uid → 403
+  no uid), no connection to Firebase (503 in every API), and the whole chain through the Student API (valid student, unknown uid → 403
   with no account created, Staff/Admin → 403, role claims and role headers ignored).
 - `tests/test_student_api.py` replaces `get_verified_firebase_uid()` with a mock inside single tests only
   (`login_as()`), to test the endpoints themselves.
@@ -653,7 +658,7 @@ Fill in `.env` (never commit it):
 |---|---|
 | `SECRET_KEY` | Long random text |
 | `DATABASE_URL` | PostgreSQL address, user and password |
-| `FLASK_APP`, `FLASK_DEBUG` | `run.py`; `1` only on your own computer |
+| `FLASK_APP`, `FLASK_DEBUG` | `run.py`; `0` for a demo, `1` only on your own computer while you change the code |
 | `FIREBASE_CREDENTIALS_PATH` | Path to the private service-account key, **outside** this folder (F2) |
 | `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_PROJECT_ID`, `FIREBASE_WEB_APP_ID` | Public web config (F2) |
 

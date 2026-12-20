@@ -12,7 +12,8 @@ These functions are used by the rest of the app:
 
     verify_bearer_token(authorization_header)
         Takes the request's "Authorization" header ("Bearer <ID token>") and
-        returns the VERIFIED Firebase uid, or None.
+        returns the VERIFIED Firebase uid, or None. Raises FirebaseUnavailable
+        if Firebase cannot be reached.
 
     inactive_firebase_uids(uids)
         Tells which of these accounts cannot log in, because they were
@@ -30,16 +31,20 @@ How a request is checked
    STORED IN THE DATABASE (Student / Staff / Admin). Roles or ids sent by the
    browser, and custom claims inside the token, are never used.
 
-Fail closed: if Firebase is not configured, or anything at all goes wrong,
-verify_bearer_token() returns None, which the API turns into HTTP 401.
+Fail closed: nobody is let in unless Firebase has confirmed the login.
+- No login, a bad login, or Firebase is not configured: verify_bearer_token()
+  returns None, which the API turns into HTTP 401.
+- Firebase cannot be reached: FirebaseUnavailable, which app/errors.py turns
+  into HTTP 503. The login may be fine, so "please log in" would be misleading.
 Tokens and credentials are never written to the log.
 """
 
 import os
 
 import firebase_admin
-from firebase_admin import auth, credentials
+from firebase_admin import auth, credentials, exceptions
 from flask import current_app
+from google.auth.exceptions import TransportError
 
 # Our own named Firebase app, so we never clash with any other user of the
 # SDK in the same process.
@@ -58,6 +63,19 @@ CLOCK_SKEW_SECONDS = 10
 
 # users.firebase_uid is VARCHAR(128); Firebase uids are at most 128 characters.
 MAX_UID_LENGTH = 128
+
+# Errors of the SDK that mean "Firebase could not be asked", not "bad login".
+CONNECTION_ERRORS = (
+    auth.CertificateFetchError,  # Google's public keys could not be downloaded
+    TransportError,  # no connection to Google
+    exceptions.UnavailableError,
+    exceptions.DeadlineExceededError,  # no answer in time
+    exceptions.InternalError,  # Firebase itself has a problem
+)
+
+
+class FirebaseUnavailable(Exception):
+    """The login could not be checked, because Firebase cannot be reached."""
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +163,9 @@ def verify_bearer_token(authorization_header):
     None is returned when the header is missing or malformed, Firebase is not
     configured, or the token is invalid, expired, revoked, belongs to a
     disabled account or to another Firebase project. Every one of these
-    becomes HTTP 401 in the API. This function never raises.
+    becomes HTTP 401 in the API.
+
+    Raises FirebaseUnavailable (HTTP 503) if Firebase cannot be reached.
     """
     token = _token_from_header(authorization_header)
     if token is None:
@@ -172,12 +192,11 @@ def verify_bearer_token(authorization_header):
     except auth.UserDisabledError:
         current_app.logger.info("Login refused: the Firebase account is disabled.")
         return None
-    except auth.CertificateFetchError:
-        # Google's public keys could not be downloaded (network problem).
+    except CONNECTION_ERRORS as error:
         current_app.logger.error(
-            "Login refused: could not fetch Firebase public keys to verify the token."
+            "Login refused: Firebase cannot be reached (%s).", type(error).__name__
         )
-        return None
+        raise FirebaseUnavailable from None
     except (auth.InvalidIdTokenError, ValueError):
         current_app.logger.info("Login refused: the Firebase ID token is invalid.")
         return None

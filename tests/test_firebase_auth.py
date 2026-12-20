@@ -20,7 +20,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from firebase_admin import auth
+from firebase_admin import auth, exceptions
+from google.auth.exceptions import TransportError
 from sqlalchemy import func, select
 
 from app import create_app
@@ -41,11 +42,20 @@ def firebase_error(name):
         "revoked": lambda: auth.RevokedIdTokenError("Token revoked."),
         "invalid": lambda: auth.InvalidIdTokenError("Bad signature."),
         "disabled": lambda: auth.UserDisabledError("User disabled."),
-        "no_keys": lambda: auth.CertificateFetchError("Network down.", cause=None),
         "malformed": lambda: ValueError("Illegal ID token provided."),
         "unexpected": lambda: RuntimeError("Something odd."),
     }
     return errors[name]()
+
+
+# What the real SDK raises when Firebase cannot be reached.
+CONNECTION_ERRORS = (
+    auth.CertificateFetchError("Network down.", cause=None),
+    TransportError("Network down."),
+    exceptions.UnavailableError("Network down."),
+    exceptions.DeadlineExceededError("No answer."),
+    exceptions.InternalError("Firebase has a problem."),
+)
 
 
 class FirebaseTestConfig(Config):
@@ -191,7 +201,7 @@ class VerifyBearerTokenTest(unittest.TestCase):
 
     def test_every_firebase_error_returns_none(self):
         for name in ("expired", "revoked", "invalid", "disabled",
-                     "no_keys", "malformed", "unexpected"):
+                     "malformed", "unexpected"):
             with self.subTest(error=name):
                 self.verify_id_token.side_effect = firebase_error(name)
                 with self.assertLogs(self.app.logger, "INFO") as logs:
@@ -200,6 +210,16 @@ class VerifyBearerTokenTest(unittest.TestCase):
                     )
                 # The token itself is never written to the log.
                 self.assertNotIn(FAKE_TOKEN, "\n".join(logs.output))
+
+    def test_no_connection_to_firebase_is_not_a_bad_login(self):
+        for error in CONNECTION_ERRORS:
+            with self.subTest(error=type(error).__name__):
+                self.verify_id_token.side_effect = error
+                with self.assertLogs(self.app.logger, "ERROR") as logs, \
+                        self.assertRaises(firebase_auth.FirebaseUnavailable):
+                    firebase_auth.verify_bearer_token("Bearer " + FAKE_TOKEN)
+                self.assertIn("cannot be reached", logs.output[0])
+                self.assertNotIn(FAKE_TOKEN, logs.output[0])
 
     def test_expired_token_is_logged_as_expired(self):
         self.verify_id_token.side_effect = firebase_error("expired")
@@ -319,6 +339,33 @@ class StudentApiWithFirebaseTest(StudentApiTestCase):
         response = self.get_list(self.token_for("uid-student-a"))
         self.assertEqual(response.status_code, 401)
         self.verify_id_token.assert_not_called()
+
+    # ---------- 503: Firebase cannot be reached ----------
+
+    def test_no_connection_to_firebase_is_503_in_every_api(self):
+        """Nobody is let in, but the message does not blame the login."""
+        headers = self.token_for("uid-student-a")
+        complaints_before = db.session.scalar(select(func.count()).select_from(Complaint))
+        requests = (("GET", "/api/me"), ("GET", "/api/student/complaints"),
+                    ("POST", "/api/student/complaints"), ("GET", "/api/staff/complaints"),
+                    ("POST", "/api/staff/complaints/1/updates"), ("GET", "/api/admin/users"),
+                    ("POST", "/api/admin/complaints/1/assignments"),
+                    ("PATCH", "/api/admin/staff/1"), ("PATCH", "/api/admin/users/1"),
+                    ("PUT", "/api/admin/users/1/account"), ("POST", "/api/admin/users"),
+                    ("POST", "/api/admin/users/1/password-email"))
+        for error in CONNECTION_ERRORS:
+            self.verify_id_token.side_effect = error
+            for method, path in requests:
+                with self.subTest(error=type(error).__name__, request=method + " " + path), \
+                        self.assertLogs(self.app.logger, "ERROR"):
+                    response = self.client.open(path, method=method, headers=headers, json={})
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(list(response.get_json()), ["error"])
+                    self.assertIn("login service cannot be reached", response.get_json()["error"])
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    self.assertNotIn("WWW-Authenticate", response.headers)
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(Complaint)),
+                         complaints_before)
 
     # ---------- 200: a verified student ----------
 

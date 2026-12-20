@@ -33,6 +33,12 @@
       <!-- login.js hides this once Firebase has loaded. -->
       <p class="loading" id="login-loading">Loading… If this message does not go away,
         check your internet connection and refresh the page.</p>
+
+      <!-- Shown by login-offline.js when Firebase could not be loaded. -->
+      <div id="login-offline" class="alert alert-error" role="alert" hidden>
+        <p>The login service could not be loaded. Please check your internet connection and try again.</p>
+        <button type="button" class="btn btn-secondary" id="reload-button">Try again</button>
+      </div>
       {% else %}
       <div class="alert alert-error" role="alert">
         Login is not available yet because Firebase is not configured.
@@ -92,6 +98,9 @@
   <!-- PUBLIC Firebase web config (null when not configured). Never put the
        service-account key or any other secret here. -->
   <script type="application/json" id="firebase-web-config">{{ firebase_web_config|tojson }}</script>
-  <script type="module" src="{{ url_for('static', filename='js/login.js') }}"></script>
+  {% if firebase_web_config %}
+  <script src="{{ url_for('static', filename='js/login-offline.js') }}"></script>
+  {% endif %}
+  <script type="module" id="login-module" src="{{ url_for('static', filename='js/login.js') }}"></script>
 </body>
 </html>

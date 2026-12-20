@@ -114,7 +114,8 @@ async function checkWithServer() {
         "your login. Please log out and try again. If it keeps happening, contact the university help desk.");
     }
     const body = await response.json().catch(() => ({}));
-    if (response.status === 403 && body.error) return problem(body.error);
+    // 403: no account in CampusConnect. 503: the server cannot reach Firebase.
+    if ((response.status === 403 || response.status === 503) && body.error) return problem(body.error);
     return problem("Sorry, something went wrong on the server. Please try again later.");
   } catch (error) {
     return problem("Could not reach the CampusConnect server. Please check your connection and try again.");

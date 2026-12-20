@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+{# app/templates/error.html
+   Purpose: Page for errors such as "Page not found" (see app/errors.py).
+   It needs no login, no database and no JavaScript, so it works even when
+   something else does not. #}
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · CampusConnect</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('pages.home') }}">
+        <span class="brand-mark" aria-hidden="true">CC</span>
+        <span class="brand-text">CampusConnect</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="container page">
+    <section class="card empty-state">
+      <h1>{{ title }}</h1>
+      <p>{{ message }}</p>
+      <p>Error {{ code }}</p>
+      <div class="form-actions form-actions-center">
+        <a class="btn btn-primary" href="{{ url_for('pages.home') }}">Go to CampusConnect</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">CampusConnect · Smart University Help Desk</div>
+  </footer>
+</body>
+</html>
