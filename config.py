@@ -50,3 +50,21 @@ class Config:
         "pool_pre_ping": True,
         "connect_args": {"connect_timeout": 5},
     }
+
+    # Path to the Firebase service-account key file (a private JSON key from
+    # the Firebase Console). Used by app/firebase_auth.py to verify logins.
+    # Keep the file OUTSIDE the project folder (or in a git-ignored folder).
+    # A relative path is read from the project root. Empty or wrong -> the app
+    # still starts, but every API login is refused with 401.
+    FIREBASE_CREDENTIALS_PATH = os.environ.get("FIREBASE_CREDENTIALS_PATH")
+
+    # Firebase PUBLIC web-app settings, used by the login page in the browser
+    # (Firebase Console -> Project settings -> General -> Your apps -> Web app).
+    # These are NOT secrets: Firebase designs them to be visible in the page.
+    # They are NOT the service-account key above, which must never reach the
+    # browser. If any of the four is empty, the login page says that login is
+    # not available yet.
+    FIREBASE_WEB_API_KEY = os.environ.get("FIREBASE_WEB_API_KEY")
+    FIREBASE_WEB_AUTH_DOMAIN = os.environ.get("FIREBASE_WEB_AUTH_DOMAIN")
+    FIREBASE_WEB_PROJECT_ID = os.environ.get("FIREBASE_WEB_PROJECT_ID")
+    FIREBASE_WEB_APP_ID = os.environ.get("FIREBASE_WEB_APP_ID")

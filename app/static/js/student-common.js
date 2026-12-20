@@ -4,6 +4,7 @@
  * Purpose: Shared code for all Student Module pages.
  *   1. Data layer  - one place that decides WHERE complaint data comes from:
  *                    the SAMPLE data file (preview mode) or the real API.
+ *                    In real mode it also checks the login first (1B).
  *   2. UI helpers  - create elements safely, format dates, status badges.
  *   3. Navigation  - the mobile menu button.
  *
@@ -12,26 +13,33 @@
  * API only means setting USE_SAMPLE_DATA = False in app/routes/student.py.
  *
  * ---------------------------------------------------------------------------
- * API CONTRACT (expected backend endpoints - NOT built yet)
+ * API CONTRACT (implemented in app/routes/student.py)
  * ---------------------------------------------------------------------------
+ * Every request needs a logged-in student: it sends the header
+ * "Authorization: Bearer <Firebase ID token>" (see authHeaders() below).
+ *
+ * GET  /api/student/me
+ *      -> 200 { "student": { "full_name", "email" } }
  * GET  /api/student/complaints
  *      -> 200 { "complaints": [Complaint, ...] }   (only the logged-in student's)
  * GET  /api/student/complaints/<id>
  *      -> 200 { "complaint": Complaint }           (includes "updates")
  *      -> 404 if it does not exist OR belongs to another student
  * GET  /api/student/complaint-options
- *      -> 200 { "categories": [{id, name}], "departments": [{id, name}],
+ *      -> 200 { "categories": [{ id, name, department_id, department }],
  *               "statuses": ["Open", "In Progress", "Resolved", "Closed"] }
  * POST /api/student/complaints
- *      body  { "title", "category_id", "department_id", "description" }
+ *      body  { "title", "category_id", "description" }
+ *      (no department: it follows from the category)
  *      -> 201 { "complaint": Complaint }
  *      -> 400 { "errors": { "<field>": "<message>" } }
+ * 401 = not logged in, 403 = not a student, 500 = server error ({ "error" }).
  *
- * Complaint = { id, title, description, category, department, status,
- *               assigned_to (string or null), created_at, updated_at,
+ * Complaint = { id, title, description, category_id, category, department,
+ *               status, assigned_to (string or null), created_at, updated_at,
  *               updates: [{ id, created_at, author_name, author_role, note,
  *                           old_status, new_status }] }
- * Dates are ISO 8601 strings, e.g. "2026-11-21T09:15:00".
+ * Dates are UTC ISO 8601 strings, e.g. "2026-11-26T08:15:00Z".
  * ---------------------------------------------------------------------------
  */
 
@@ -72,11 +80,9 @@ const StudentApp = (function () {
   }
 
   function nowIso() {
-    // Local time without timezone, same format as the sample data.
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
-      "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    // UTC without milliseconds, the same format as the API:
+    // "2026-11-26T08:15:00Z".
+    return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   }
 
   const sampleSource = {
@@ -96,15 +102,14 @@ const StudentApp = (function () {
       const s = window.STUDENT_SAMPLE_DATA;
       return Promise.resolve({
         categories: copy(s.categories),
-        departments: copy(s.departments),
         statuses: copy(s.statuses)
       });
     },
 
     submitComplaint(data) {
       const s = window.STUDENT_SAMPLE_DATA;
-      const categoryName = (s.categories.find((c) => c.id === data.category_id) || {}).name;
-      const departmentName = (s.departments.find((d) => d.id === data.department_id) || {}).name;
+      // The department follows from the category, as on the real server.
+      const category = s.categories.find((c) => c.id === data.category_id) || {};
 
       return this.getComplaints().then((all) => {
         const nextId = all.reduce((max, c) => Math.max(max, c.id), 0) + 1;
@@ -113,8 +118,9 @@ const StudentApp = (function () {
           id: nextId,
           title: data.title,
           description: data.description,
-          category: categoryName,
-          department: departmentName,
+          category_id: category.id,
+          category: category.name,
+          department: category.department,
           status: "Open",
           assigned_to: null,
           created_at: time,
@@ -131,14 +137,189 @@ const StudentApp = (function () {
   };
 
   /* =======================================================================
-   * 1B. REAL API source (used when USE_SAMPLE_DATA = False)
+   * 1B. LOGIN SESSION (used when USE_SAMPLE_DATA = False)
+   *
+   * The page content stays hidden (body data-auth="checking", see student.css)
+   * until the server has confirmed the login with GET /api/student/me:
+   *   - not logged in            -> go to /login, and come back afterwards
+   *   - not a student account    -> show the server's message and "Log out"
+   *   - server/network problem   -> show an error and "Try again"
+   * This is for a good experience only. The real protection is the API, which
+   * checks every single request.
    * ======================================================================= */
-  // INTEGRATION TODO: when Firebase login (auth.js) is ready, return
-  // { Authorization: "Bearer <Firebase ID token>" } here so Flask knows
-  // which student is making the request.
-  function authHeaders() {
-    return Promise.resolve({});
+  const LOGIN_PAGE = "/login";
+  const AUTH_LOAD_TIMEOUT_MS = 20000;
+
+  // Returned when the page is being left or replaced by a message: the page
+  // scripts simply keep waiting instead of showing a second error.
+  const NEVER = new Promise(() => {});
+
+  // Firebase errors that mean "this login is no longer valid".
+  const ENDED_LOGIN_CODES = [
+    "auth/user-token-expired", "auth/user-disabled", "auth/user-not-found", "auth/invalid-user-token"
+  ];
+
+  let leavingPage = false;
+  // The submit form sets this to a function that returns true when the
+  // student has typed something that has not been sent yet.
+  let hasUnsavedWork = () => false;
+
+  function setAuthState(state) {
+    document.body.dataset.auth = state; // "checking", "ok" or "blocked"
   }
+
+  function loginUrl(expired) {
+    const params = new URLSearchParams();
+    params.set("next", window.location.pathname + window.location.search);
+    if (expired) params.set("reason", "expired");
+    return LOGIN_PAGE + "?" + params.toString();
+  }
+
+  function goToLogin(url) {
+    leavingPage = true; // no "unsaved changes" question on the way out
+    setAuthState("checking"); // hide the student's data immediately
+    window.location.replace(url);
+    return NEVER;
+  }
+
+  /** Wait until auth.js (an ES module, which loads later) is ready. */
+  function authModule() {
+    return new Promise((resolve, reject) => {
+      if (window.CampusConnectAuth) {
+        resolve(window.CampusConnectAuth);
+        return;
+      }
+      const fail = () => reject(new Error("The login service could not be loaded."));
+      const timer = setTimeout(fail, AUTH_LOAD_TIMEOUT_MS);
+      window.addEventListener("campusconnect:auth-ready", () => {
+        clearTimeout(timer);
+        resolve(window.CampusConnectAuth);
+      }, { once: true });
+      const script = document.getElementById("auth-module");
+      if (script) script.addEventListener("error", fail);
+    });
+  }
+
+  /** The Firebase ID token, or null if nobody is logged in (any more). */
+  function idToken(forceRefresh) {
+    return authModule()
+      .then((auth) => auth.getIdToken(forceRefresh))
+      .catch((error) => {
+        if (ENDED_LOGIN_CODES.includes(error && error.code)) return null;
+        throw error;
+      });
+  }
+
+  // The header that tells Flask which student is making the request. The
+  // token is never stored or logged by this code.
+  function authHeaders(forceRefresh) {
+    return idToken(forceRefresh).then((token) => (token ? { Authorization: "Bearer " + token } : null));
+  }
+
+  /** Replace the whole page with one message (e.g. "Only students ..."). */
+  function blockPage(title, message, buttons) {
+    const main = document.getElementById("main");
+    clear(main);
+    main.appendChild(el("section", { className: "card empty-state", role: "alert" }, [
+      el("h1", { text: title }),
+      el("p", { text: message }),
+      el("div", { className: "form-actions form-actions-center" }, buttons)
+    ]));
+    setAuthState("blocked");
+    return NEVER;
+  }
+
+  function button(text, className, onClick) {
+    const node = el("button", { type: "button", className: "btn " + className, text });
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  function logout() {
+    if (hasUnsavedWork() &&
+        !window.confirm("You have a complaint that is not submitted yet. Log out and lose it?")) {
+      return Promise.resolve();
+    }
+    return authModule()
+      .then((auth) => auth.logout())
+      .then(() => goToLogin(LOGIN_PAGE))
+      .catch(() => window.alert("Sorry, you could not be logged out. Please try again."));
+  }
+
+  function showStudent(student) {
+    document.querySelectorAll("[data-student-name]").forEach((node) => {
+      node.textContent = student.full_name;
+    });
+    document.querySelectorAll("[data-student-greeting]").forEach((node) => {
+      node.textContent = ", " + student.full_name;
+    });
+  }
+
+  /** Keep watching: logging out (or switching account) in another tab of this
+   *  browser must also close this page. */
+  function watchLogin(auth) {
+    let currentUid;
+    auth.onUserChanged((user) => {
+      const uid = user ? user.uid : null;
+      if (currentUid === undefined) {
+        currentUid = uid;
+        return;
+      }
+      if (leavingPage || uid === currentUid) return;
+      // The login ended while a complaint is being written: keep the page, so
+      // the text is not lost. Submitting it asks the student to log in again.
+      // (If somebody ELSE logs in, uid is different and the page does close.)
+      if (uid === null && hasUnsavedWork()) return;
+      goToLogin(loginUrl(false));
+    });
+  }
+
+  function startSession() {
+    const logoutButton = document.getElementById("logout-button");
+    if (logoutButton) logoutButton.addEventListener("click", logout);
+
+    // "Back" after logging out can show a frozen copy of the page: load it
+    // again, so the login is checked again.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) window.location.reload();
+    });
+
+    return authModule()
+      .then((auth) => {
+        if (!auth.isConfigured()) {
+          return blockPage("Login is not available",
+            "Firebase is not configured on this server yet, so nobody can log in.", []);
+        }
+        return requestJson("GET", "/api/student/me").then((json) => {
+          showStudent(json.student);
+          setAuthState("ok");
+          watchLogin(auth);
+          return json.student;
+        });
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) {
+          return goToLogin(loginUrl(error.body.hadLogin));
+        }
+        if (error instanceof ApiError && error.status === 403) {
+          return blockPage("You cannot open this page",
+            error.body.error || "Only students can use this page.",
+            [button("Log out", "btn-secondary", logout)]);
+        }
+        if (error instanceof ApiError && error.status === 503 && error.body.error) {
+          // The server cannot reach Firebase, so it could not check the login.
+          return blockPage("Service not available", error.body.error,
+            [button("Try again", "btn-primary", () => window.location.reload())]);
+        }
+        return blockPage("Something went wrong",
+          "We could not load your account. Please check your internet connection and try again.",
+          [button("Try again", "btn-primary", () => window.location.reload())]);
+      });
+  }
+
+  /* =======================================================================
+   * 1C. REAL API source (used when USE_SAMPLE_DATA = False)
+   * ======================================================================= */
 
   // Thrown when the server answers with an error status.
   class ApiError extends Error {
@@ -149,19 +330,46 @@ const StudentApp = (function () {
     }
   }
 
-  function apiRequest(method, url, body) {
-    return authHeaders().then((headers) => {
-      const options = { method, headers: Object.assign({ Accept: "application/json" }, headers) };
+  /**
+   * One API request with the student's token. If the server answers 401, the
+   * token is renewed and the request is sent ONE more time (safe, because a
+   * request that was refused with 401 has not changed anything).
+   */
+  function requestJson(method, url, body, isRetry) {
+    return authHeaders(isRetry).then((headers) => {
+      // hadLogin: was there a login that stopped working, or none at all?
+      if (!headers) throw new ApiError(401, { hadLogin: Boolean(isRetry) });
+
+      const options = {
+        method,
+        cache: "no-store",
+        headers: Object.assign({ Accept: "application/json" }, headers)
+      };
       if (body !== undefined) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(body);
       }
-      return fetch(url, options);
-    }).then((response) => {
-      return response.json().catch(() => ({})).then((json) => {
-        if (!response.ok) throw new ApiError(response.status, json);
-        return json;
+      return fetch(url, options).then((response) => {
+        if (response.status === 401 && !isRetry) return requestJson(method, url, body, true);
+        return response.json().catch(() => ({})).then((json) => {
+          if (response.status === 401) json.hadLogin = true;
+          if (!response.ok) throw new ApiError(response.status, json);
+          return json;
+        });
       });
+    });
+  }
+
+  let session = null; // set below in real mode: resolves when the login is confirmed
+
+  function apiRequest(method, url, body) {
+    return session.then(() => requestJson(method, url, body)).catch((error) => {
+      // The login ended while the page was open. Reading pages go to /login;
+      // the submit form handles it itself, so the typed text is not lost.
+      if (method === "GET" && error instanceof ApiError && error.status === 401) {
+        return goToLogin(loginUrl(true));
+      }
+      throw error;
     });
   }
 
@@ -249,6 +457,13 @@ const StudentApp = (function () {
     return "/student/complaints/" + encodeURIComponent(id);
   }
 
+  // { name: "Other", department: "Hostel Management" } -> "Other (Hostel Management)"
+  // Several departments have a category with the same name, so the
+  // department is always shown with it.
+  function categoryLabel(category) {
+    return category.department ? category.name + " (" + category.department + ")" : category.name;
+  }
+
   /** One row of a complaint list (used on the dashboard and My Complaints). */
   function complaintListItem(c) {
     return el("li", { className: "complaint-item" }, [
@@ -267,25 +482,40 @@ const StudentApp = (function () {
     ]);
   }
 
-  /** Friendly error box shown when data cannot be loaded. */
+  /** Friendly error box, with a "Try again" button, for data that cannot be loaded. */
   function errorMessage(text) {
-    return el("div", { className: "alert alert-error", role: "alert" }, [text]);
+    return el("div", { className: "alert alert-error", role: "alert" }, [
+      el("p", { text }),
+      button("Try again", "btn-secondary", () => window.location.reload())
+    ]);
+  }
+
+  /** Sort helper: newest first by a date field; equal dates by highest id. */
+  function newestFirst(field) {
+    return (a, b) => String(b[field]).localeCompare(String(a[field])) || b.id - a.id;
   }
 
   /* =======================================================================
    * 3. Mobile navigation toggle
    * ======================================================================= */
   function setUpNavToggle() {
-    const button = document.querySelector(".nav-toggle");
+    const toggle = document.querySelector(".nav-toggle");
     const nav = document.getElementById("main-nav");
-    if (!button || !nav) return;
-    button.addEventListener("click", () => {
+    if (!toggle || !nav) return;
+    toggle.addEventListener("click", () => {
       const open = nav.classList.toggle("open");
-      button.setAttribute("aria-expanded", String(open));
-      button.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     });
   }
   setUpNavToggle();
+
+  if (!useSampleData) session = startSession();
+
+  // Leaving the page with an unsent complaint: the browser asks first.
+  window.addEventListener("beforeunload", (event) => {
+    if (!leavingPage && hasUnsavedWork()) event.preventDefault();
+  });
 
   // Public interface used by the page scripts.
   return {
@@ -296,6 +526,9 @@ const StudentApp = (function () {
     getFormOptions: () => source.getFormOptions(),
     submitComplaint: (data) => source.submitComplaint(data),
     ApiError,
+    loginUrl,
+    setUnsavedWorkCheck: (check) => { hasUnsavedWork = check; },
+    newestFirst,
     el,
     clear,
     formatDate,
@@ -303,6 +536,7 @@ const StudentApp = (function () {
     statusBadge,
     complaintRef,
     complaintUrl,
+    categoryLabel,
     complaintListItem,
     errorMessage
   };

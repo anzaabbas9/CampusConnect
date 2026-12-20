@@ -1,0 +1,70 @@
+<!-- app/templates/admin_complaints.html
+     Purpose: All complaints of the university, with search, filters and
+     sorting. Filled in by static/js/admin-complaints.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Complaints{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Complaints</h1>
+    <p>Complaints from all departments. Open one to see its history or to assign it.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="filters filters-admin" id="filters" role="search" aria-label="Filter complaints">
+    <div>
+      <label for="filter-search">Search</label>
+      <input type="search" id="filter-search" name="q" maxlength="100"
+             placeholder="Number, title, student or e-mail" autocomplete="off">
+    </div>
+    <div>
+      <label for="filter-department">Department</label>
+      <select id="filter-department" name="department">
+        <option value="">All departments</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-category">Category</label>
+      <select id="filter-category" name="category">
+        <option value="">All categories</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-status">Status</label>
+      <select id="filter-status" name="status">
+        <option value="">All statuses</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-assigned">Assignment</label>
+      <select id="filter-assigned" name="assigned">
+        <option value="">Assigned and unassigned</option>
+        <option value="yes">Assigned</option>
+        <option value="no">Unassigned</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-sort">Sort by</label>
+      <select id="filter-sort" name="sort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="updated">Recently updated</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="card-header">
+    <p class="results-summary" id="results-summary" aria-live="polite">Loading…</p>
+    <button type="button" class="btn-link" id="clear-filters" hidden>Clear filters</button>
+  </div>
+
+  <div id="complaint-results"><p class="loading">Loading…</p></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-complaints.js') }}"></script>
+{% endblock %}

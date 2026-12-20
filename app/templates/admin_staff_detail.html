@@ -1,0 +1,27 @@
+<!-- app/templates/admin_staff_detail.html
+     Purpose: One staff member - details, current and earlier complaints, and
+     the form for correcting the name or department.
+     Filled in by static/js/admin-staff-detail.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Staff member{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Dashboard</a> ›
+  <a href="{{ url_for('admin.staff_list') }}">Staff</a> ›
+  Staff member
+</nav>
+
+<!-- Success and error messages after saving. -->
+<div id="staff-message" aria-live="polite"></div>
+
+<!-- The JavaScript reads the staff id and the name limit from here. -->
+<div id="staff-detail" data-staff-id="{{ staff_id }}" data-name-max="{{ name_max }}">
+  <p class="loading">Loading staff member…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-staff-detail.js') }}"></script>
+{% endblock %}

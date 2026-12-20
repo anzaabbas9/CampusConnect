@@ -11,6 +11,7 @@ HTML, and the test settings below use a dummy database address that is never
 connected to.
 """
 
+import re
 import unittest
 
 from app import create_app
@@ -24,6 +25,8 @@ class TestConfig(Config):
     TESTING = True
     SECRET_KEY = "test-secret-key"
     SQLALCHEMY_DATABASE_URI = "postgresql+psycopg://test:test@localhost:5432/test_unused"
+    # Never load real Firebase credentials in tests.
+    FIREBASE_CREDENTIALS_PATH = None
 
 
 class StudentPagesTest(unittest.TestCase):
@@ -49,6 +52,8 @@ class StudentPagesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Welcome back", html)
         self.assertIn('id="stats-grid"', html)
+        for stat in ("total", "Open", "In Progress", "Resolved", "Closed"):
+            self.assertIn('data-stat="%s"' % stat, html)
         self.assertIn("js/student-dashboard.js", html)
 
     def test_dashboard_without_trailing_slash_redirects(self):
@@ -65,8 +70,13 @@ class StudentPagesTest(unittest.TestCase):
     def test_submit_complaint_page_has_all_fields(self):
         response, html = self.get_text("/student/complaints/new")
         self.assertEqual(response.status_code, 200)
-        for name in ("title", "category_id", "department_id", "description"):
+        for name in ("title", "category_id", "description"):
             self.assertIn('name="%s"' % name, html)
+        # The department follows from the category, so there is no
+        # department field.
+        # name="department...": the dropdown only shortens the category list.
+        self.assertNotIn("department_id", html)
+        self.assertRegex(html, r'<select id="department-filter" aria-describedby="[^"]+">')
         self.assertIn('maxlength="100"', html)   # title limit
         self.assertIn('maxlength="1000"', html)  # description limit
         # Validation script must load before the page script that uses it.
@@ -107,6 +117,59 @@ class StudentPagesTest(unittest.TestCase):
             self.assertIn('data-use-sample-data="false"', html, url)
             self.assertNotIn("student-sample-data.js", html, url)
             self.assertNotIn("Preview mode:", html, url)
+
+    # ---------- Real mode: the login protects every page ----------
+
+    PAGES = ("/student/", "/student/complaints", "/student/complaints/new",
+             "/student/complaints/1")
+
+    def test_real_mode_hides_the_page_until_the_login_is_checked(self):
+        student_routes.USE_SAMPLE_DATA = False
+        for url in self.PAGES:
+            with self.subTest(url=url):
+                _, html = self.get_text(url)
+                self.assertIn('data-auth="checking"', html)
+                self.assertIn("Checking your login", html)
+                self.assertIn('id="logout-button"', html)
+                self.assertIn('type="module" id="auth-module" src="/static/js/auth.js"', html)
+                self.assertIn('id="firebase-web-config"', html)
+        css = self.client.get("/static/css/student.css")
+        self.assertIn('body[data-auth="checking"] #main', css.get_data(as_text=True))
+        css.close()
+
+    def test_preview_mode_has_no_login_parts(self):
+        _, html = self.get_text("/student/")
+        self.assertIn('data-auth="ok"', html)
+        for text in ("firebase-web-config", "auth-module", "logout-button"):
+            self.assertNotIn(text, html)
+
+    def test_pages_never_contain_server_secrets(self):
+        student_routes.USE_SAMPLE_DATA = False
+        self.app.config["FIREBASE_CREDENTIALS_PATH"] = "C:/keys/private-key.json"
+        for url in self.PAGES:
+            _, html = self.get_text(url)
+            for secret in ("private-key.json", "test-secret-key", "test:test@"):
+                self.assertNotIn(secret, html, url)
+
+    def test_pages_are_not_kept_by_the_browser(self):
+        for url in self.PAGES:
+            self.assertEqual(self.client.get(url).headers["Cache-Control"], "no-store", url)
+
+    def test_page_links_lead_to_existing_pages(self):
+        """No broken links: every internal link on every page opens."""
+        student_routes.USE_SAMPLE_DATA = False
+        for url in self.PAGES + ("/login",):
+            _, html = self.get_text(url)
+            for link in set(re.findall(r'(?:href|src)="(/[^"]*)"', html)):
+                with self.subTest(page=url, link=link):
+                    response = self.client.get(link, follow_redirects=True)
+                    self.assertEqual(response.status_code, 200)
+                    response.close()
+
+    def test_home_page_leads_to_login(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/login")
 
     # ---------- Static files exist ----------
 

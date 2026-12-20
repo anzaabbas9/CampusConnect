@@ -1,0 +1,26 @@
+<!-- app/templates/admin_departments.html
+     Purpose: All departments with their categories: add and rename. Nothing
+     can be deleted. Filled in by static/js/admin-departments.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Departments{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Departments and categories</h1>
+    <p>Students choose a category. It decides which department handles the complaint.</p>
+  </div>
+</div>
+
+<!-- Success and error messages after saving. -->
+<div id="department-message" aria-live="polite" tabindex="-1"></div>
+
+<section class="card" id="new-department" hidden></section>
+
+<div id="departments" data-name-max="{{ name_max }}"><p class="loading">Loading…</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-departments.js') }}"></script>
+{% endblock %}

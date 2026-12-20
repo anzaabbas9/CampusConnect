@@ -42,6 +42,7 @@ pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12
 PyJWT==2.15.1
+pytest==9.2.0
 python-dotenv==1.2.4
 requests==2.34.2
 SQLAlchemy==2.1.9

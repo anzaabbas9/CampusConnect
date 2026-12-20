@@ -1,0 +1,28 @@
+<!-- app/templates/admin_user_detail.html
+     Purpose: One user - details, the form for changing the name, role or
+     department, and activating or deactivating the account. Admins can only
+     be viewed.
+     Filled in by static/js/admin-user-detail.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}User{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Dashboard</a> ›
+  <a href="{{ url_for('admin.user_list') }}">Users</a> ›
+  User
+</nav>
+
+<!-- Success and error messages after saving. -->
+<div id="user-message" aria-live="polite"></div>
+
+<!-- The JavaScript reads the user id and the name limit from here. -->
+<div id="user-detail" data-user-id="{{ user_id }}" data-name-max="{{ name_max }}">
+  <p class="loading">Loading user…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-user-detail.js') }}"></script>
+{% endblock %}

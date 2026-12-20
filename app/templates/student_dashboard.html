@@ -9,7 +9,7 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Welcome back</h1>
+    <h1>Welcome back<span data-student-greeting></span></h1>
     <p id="dashboard-summary">Loading your complaints…</p>
   </div>
   <a class="btn btn-primary" href="{{ url_for('student.submit_complaint') }}">+ Submit a complaint</a>
@@ -17,6 +17,9 @@
 
 <section aria-label="Complaints by status">
   <div class="stats-grid" id="stats-grid">
+    <a class="stat-card stat-total" href="{{ url_for('student.my_complaints') }}">
+      <span class="stat-value" data-stat="total">–</span><span class="stat-label">Total</span>
+    </a>
     <a class="stat-card stat-open" href="{{ url_for('student.my_complaints', status='Open') }}">
       <span class="stat-value" data-stat="Open">–</span><span class="stat-label">Open</span>
     </a>

@@ -1,0 +1,50 @@
+<!-- app/templates/admin_staff.html
+     Purpose: All staff members with their workload, with search and filters.
+     Filled in by static/js/admin-staff.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Staff{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Staff</h1>
+    <p>Staff members of all departments and how many complaints they are working on.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="filters filters-admin" id="filters" role="search" aria-label="Filter staff">
+    <div>
+      <label for="filter-search">Search</label>
+      <input type="search" id="filter-search" name="q" maxlength="100"
+             placeholder="Name or e-mail" autocomplete="off">
+    </div>
+    <div>
+      <label for="filter-department">Department</label>
+      <select id="filter-department" name="department">
+        <option value="">All departments</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-account">Account</label>
+      <select id="filter-account" name="account">
+        <option value="">All accounts</option>
+        <option value="Active">Active</option>
+        <option value="Disabled">Disabled</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="card-header">
+    <p class="results-summary" id="results-summary" aria-live="polite">Loading…</p>
+    <button type="button" class="btn-link" id="clear-filters" hidden>Clear filters</button>
+  </div>
+
+  <div id="staff-results"><p class="loading">Loading…</p></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-staff.js') }}"></script>
+{% endblock %}

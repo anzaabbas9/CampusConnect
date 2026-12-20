@@ -3,15 +3,16 @@ app/routes/pages.py
 
 Purpose: Serves the HTML pages (login, dashboard, complaint detail).
 
-For now it only has a simple home page and a health-check route. The real
-pages will be added in a later step.
+For now it has the login page (the home page leads there) and a health check.
+The other pages will be added in a later step.
 """
 
-from flask import Blueprint, current_app, jsonify
+from flask import Blueprint, current_app, jsonify, redirect, render_template, url_for
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
+from app.firebase_auth import firebase_web_config
 
 # A blueprint is a named group of routes. create_app() registers it on the app.
 pages_bp = Blueprint("pages", __name__)
@@ -19,8 +20,23 @@ pages_bp = Blueprint("pages", __name__)
 
 @pages_bp.get("/")
 def home():
-    """Home page: shows that the Flask app is running."""
-    return "<h1>CampusConnect</h1><p>The Flask app is running.</p>"
+    """Home page: there is nothing to show before login, so go to /login.
+
+    The login page sends students who are already logged in to /student/.
+    """
+    return redirect(url_for("pages.login"))
+
+
+@pages_bp.get("/login")
+def login():
+    """Login page (Firebase email + password, handled in the browser).
+
+    Only the PUBLIC Firebase web config is put in the page. The page never
+    asks for a role: the role is stored in the users table.
+    """
+    return render_template(
+        "login.html", firebase_web_config=firebase_web_config(current_app)
+    )
 
 
 @pages_bp.get("/health")

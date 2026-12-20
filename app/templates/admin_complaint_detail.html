@@ -1,0 +1,26 @@
+<!-- app/templates/admin_complaint_detail.html
+     Purpose: One complaint - details, assignment form, update history and
+     assignment history. Filled in by static/js/admin-complaint-detail.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Complaint #{{ complaint_id }}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Dashboard</a> ›
+  <a href="{{ url_for('admin.complaints') }}">Complaints</a> ›
+  Complaint #{{ complaint_id }}
+</nav>
+
+<!-- Success and error messages after assigning. -->
+<div id="assign-message" aria-live="polite"></div>
+
+<!-- The JavaScript reads the complaint number from here. -->
+<div id="complaint-detail" data-complaint-id="{{ complaint_id }}">
+  <p class="loading">Loading complaint…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-complaint-detail.js') }}"></script>
+{% endblock %}

@@ -1,3 +1,106 @@
-<!-- app/templates/login.html
-     Purpose: Login / sign-up page using Firebase Authentication.
-     Placeholder only - HTML will be added in a later step. -->
+<!DOCTYPE html>
+{# app/templates/login.html
+   Purpose: Login page using Firebase Authentication (email + password).
+   Runs static/js/login.js, which uses auth.js and firebase-init.js.
+
+   There is no sign-up and no role choice here: roles are stored in the users
+   table and are decided on the server only. #}
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · CampusConnect</title>
+  <!-- student.css has the shared look (cards, buttons, alerts);
+       style.css adds the login page's own styles. -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('pages.home') }}">
+        <span class="brand-mark" aria-hidden="true">CC</span>
+        <span class="brand-text">CampusConnect</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="container page login-page">
+    <section class="card">
+      <h1>Log in</h1>
+
+      {% if firebase_web_config %}
+      <!-- login.js hides this once Firebase has loaded. -->
+      <p class="loading" id="login-loading">Loading… If this message does not go away,
+        check your internet connection and refresh the page.</p>
+
+      <!-- Shown by login-offline.js when Firebase could not be loaded. -->
+      <div id="login-offline" class="alert alert-error" role="alert" hidden>
+        <p>The login service could not be loaded. Please check your internet connection and try again.</p>
+        <button type="button" class="btn btn-secondary" id="reload-button">Try again</button>
+      </div>
+      {% else %}
+      <div class="alert alert-error" role="alert">
+        Login is not available yet because Firebase is not configured.
+      </div>
+      {% endif %}
+
+      <!-- Shown by login.js when a login ended while a page was open. -->
+      <div id="login-notice" class="alert alert-info" role="status" hidden>
+        Your login has ended. Please log in again.
+      </div>
+
+      <div id="login-error" class="alert alert-error" role="alert" hidden></div>
+
+      <!-- The fields stay disabled until login.js is ready. method="post" is a
+           safety net: without it, a browser could put the password in the
+           address bar if JavaScript failed. Flask never receives the password. -->
+      <form id="login-form" method="post" novalidate>
+        <fieldset id="login-fields" class="login-fields" disabled>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" required
+                   autocomplete="username" aria-describedby="email-error">
+            <p class="field-error" id="email-error"></p>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required
+                   autocomplete="current-password" aria-describedby="password-error">
+            <p class="field-error" id="password-error"></p>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="login-button">Log in</button>
+          </div>
+        </fieldset>
+      </form>
+
+      <!-- Shown instead of the form when somebody is logged in. -->
+      <div id="signed-in" hidden>
+        <p class="alert alert-success" role="status">
+          You are logged in as <strong id="signed-in-email"></strong>.
+          <span id="signed-in-status"></span>
+        </p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="continue-button" hidden>Try again</button>
+          <button type="button" class="btn btn-secondary" id="logout-button">Log out</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">CampusConnect · Smart University Help Desk</div>
+  </footer>
+
+  <!-- PUBLIC Firebase web config (null when not configured). Never put the
+       service-account key or any other secret here. -->
+  <script type="application/json" id="firebase-web-config">{{ firebase_web_config|tojson }}</script>
+  {% if firebase_web_config %}
+  <script src="{{ url_for('static', filename='js/login-offline.js') }}"></script>
+  {% endif %}
+  <script type="module" id="login-module" src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>

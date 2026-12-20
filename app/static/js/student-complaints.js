@@ -24,8 +24,9 @@
 
   let allComplaints = [];
 
-  function fillSelect(select, values) {
-    values.forEach((value) => select.appendChild(el("option", { value, text: value })));
+  // items: [{ value, text }]
+  function fillSelect(select, items) {
+    items.forEach((item) => select.appendChild(el("option", { value: item.value, text: item.text })));
   }
 
   // Read ?q=...&status=...&category=...&sort=... from the address bar.
@@ -72,9 +73,9 @@
   }
 
   const SORTERS = {
-    newest: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
-    oldest: (a, b) => String(a.created_at).localeCompare(String(b.created_at)),
-    updated: (a, b) => String(b.updated_at).localeCompare(String(a.updated_at))
+    newest: StudentApp.newestFirst("created_at"),
+    oldest: (a, b) => StudentApp.newestFirst("created_at")(b, a),
+    updated: StudentApp.newestFirst("updated_at")
   };
 
   function applyFilters() {
@@ -83,7 +84,9 @@
 
     const shown = allComplaints
       .filter((c) => !f.status || c.status === f.status)
-      .filter((c) => !f.category || c.category === f.category)
+      // Categories are matched by id: names such as "Other" exist in
+      // several departments.
+      .filter((c) => !f.category || String(c.category_id) === f.category)
       .filter((c) => matchesSearch(c, f.q))
       .sort(SORTERS[f.sort] || SORTERS.newest);
 
@@ -130,14 +133,16 @@
   Promise.all([StudentApp.getComplaints(), StudentApp.getFormOptions()])
     .then(([complaints, options]) => {
       allComplaints = complaints;
-      fillSelect(statusSelect, options.statuses || StudentApp.STATUS_ORDER);
-      fillSelect(categorySelect, (options.categories || []).map((c) => c.name));
+      fillSelect(statusSelect, (options.statuses || StudentApp.STATUS_ORDER)
+        .map((status) => ({ value: status, text: status })));
+      fillSelect(categorySelect, (options.categories || [])
+        .map((c) => ({ value: String(c.id), text: StudentApp.categoryLabel(c) })));
       readFiltersFromUrl();
       applyFilters();
     })
     .catch(() => {
       summary.textContent = "";
       clear(results);
-      results.appendChild(StudentApp.errorMessage("Sorry, your complaints could not be loaded. Please refresh the page or try again later."));
+      results.appendChild(StudentApp.errorMessage("Sorry, your complaints could not be loaded."));
     });
 })();

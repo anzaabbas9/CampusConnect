@@ -63,7 +63,7 @@
   function renderHistory(c) {
     // Newest update first.
     const updates = (c.updates || []).slice()
-      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      .sort(StudentApp.newestFirst("created_at"));
 
     let body;
     if (updates.length === 0) {
@@ -123,6 +123,6 @@
     .then((complaint) => (complaint ? render(complaint) : renderNotFound()))
     .catch(() => {
       clear(container);
-      container.appendChild(StudentApp.errorMessage("Sorry, this complaint could not be loaded. Please refresh the page or try again later."));
+      container.appendChild(StudentApp.errorMessage("Sorry, this complaint could not be loaded."));
     });
 })();
