@@ -2,7 +2,8 @@
 app/routes/admin.py
 
 Purpose: The Admin Module (users are in app/routes/admin_users.py,
-departments and categories in app/routes/admin_departments.py):
+departments and categories in app/routes/admin_departments.py, the report in
+app/routes/admin_reports.py):
 
 1. HTML pages  (blueprint "admin", URL prefix /admin)
        /admin/                        -> Admin dashboard

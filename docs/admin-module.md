@@ -20,7 +20,7 @@ sees everything, but cannot change a complaint's status or write remarks.
 | 3, step 3 | Edit users, change roles | Built; tested with one real account |
 | 3, step 4 | Activate and deactivate accounts | Built; tested with one real student account |
 | 4 | Departments and categories: add and rename | Built; tested with a temporary database |
-| Later | Reports | Not started |
+| 5 | Reports: summary, by department, by category | Built; tested with a temporary database |
 
 ## 1. Run the application
 
@@ -58,6 +58,7 @@ There is no sign-up page, and nobody becomes an admin automatically. This is don
 | Create user | `/admin/users/new` | Create a student or staff account (Section 5) |
 | User details | `/admin/users/<id>` | Change the name, department or role; activate or deactivate the account (Section 6). Admins can only be viewed |
 | Departments | `/admin/departments` | Add and rename departments and their categories (Section 6A). Nothing can be deleted |
+| Reports | `/admin/reports` | See the numbers of a period: summary, by department and by category (Section 6B). Read-only |
 
 ### Search and filters (complaints)
 
@@ -290,6 +291,24 @@ So use it to correct a name, not to give it a new meaning. For a new meaning, ad
 **`seed-initial-data`** only fills an **empty** database. As soon as one department exists, it changes nothing, so a
 renamed department or category never comes back under its old name.
 
+## 6B. Reports
+
+The admin chooses a **From** and a **To** date, or leaves them empty for all complaints. The page shows five summary
+cards, a table by department and a table by category. It names no students or staff.
+
+| Number | How it is calculated |
+|---|---|
+| Period | The day on which a complaint was **submitted**. Both dates are included. A day starts and ends at midnight in Pakistan (`Asia/Karachi`) |
+| Open, In Progress, Resolved, Closed | The status the complaint has **now**, not the one it had at the end of the period |
+| Not assigned | Complaints without a current assignment. Earlier assignments do not count |
+| Average time to resolve | From the submission to the **latest** change to "Resolved", in days. Only complaints that are Resolved or Closed now. A reopened complaint counts again when it has been resolved again |
+| By department | All departments, also those with 0 complaints |
+| By category | Only categories with at least one complaint, highest number first |
+
+**Every complaint is counted once**, even after many reassignments: the query joins only the current assignment and counts
+different complaint numbers (`COUNT(DISTINCT ...)`). The summary and both tables are added up from the same query result,
+so they always fit together. Nothing is stored: the numbers are calculated again each time.
+
 ## 7. Who may do what
 
 | | Student | Staff | Admin |
@@ -304,6 +323,7 @@ renamed department or category never comes back under its old name.
 | Change a role between Student and Staff | No | No | **Yes** |
 | Activate and deactivate students and staff | No | No | **Yes** |
 | Add and rename departments and categories | No | No | **Yes** |
+| See the reports | No | No | **Yes** |
 | Create or change an admin | No | No | No |
 | Delete complaints, assignments, history, users, departments or categories | No | No | No |
 
@@ -321,7 +341,7 @@ How it is protected:
 - The HTML pages contain no data. They are filled from the API after the login check.
 - Text from users is always shown as text, never as HTML, so scripts in a complaint cannot run.
 
-## 8. API (`app/routes/admin.py`, `admin_users.py` and `admin_departments.py`)
+## 8. API (`app/routes/admin.py`, `admin_users.py`, `admin_departments.py` and `admin_reports.py`)
 
 | Request | Answer |
 |---|---|
@@ -345,10 +365,11 @@ How it is protected:
 | `PATCH /api/admin/departments/<id>` | Body `{ "name", "confirmed": { "staff": 1, "categories": 4, "complaints": 2 } }` → `{ department }`, or `409` with the right numbers in `affected` |
 | `POST /api/admin/departments/<id>/categories` | Body `{ "name" }` → `201 { category }` |
 | `PATCH /api/admin/categories/<id>` | Body `{ "name", "confirmed": { "complaints": 2 } }` → `{ category }`, or `409` as above |
+| `GET /api/admin/reports` | `{ summary, departments, categories }`. `summary` has `total`, `by_status`, `unassigned`, `average_days` (or null) and `resolved` (how many complaints the average is based on) |
 
 Filters of the complaint list: `?q=` `department=<id>` `category=<id>` `status=<name>` `assigned=yes|no`
-`sort=newest|oldest|updated`. Filters of the user list: `?q=` `role=Student|Staff|Admin` `department=<id>`. A filter
-that is not valid gets `400`.
+`sort=newest|oldest|updated`. Filters of the user list: `?q=` `role=Student|Staff|Admin` `department=<id>`. Dates of
+the report: `?from=2026-12-01` `to=2026-12-20`. A filter or date that is not valid gets `400`.
 
 Errors are always `{ "error": "..." }`. The edit forms also get `errors` for each field, and `409` when the role or
 department cannot change now. A database error is written to the server log; the browser only gets a general message.
@@ -360,13 +381,14 @@ department cannot change now. A database error is written to the server log; the
 | `app/routes/admin.py` | Admin pages and Admin API |
 | `app/routes/admin_users.py` | User list, creating and changing users. It uses the blueprints of `admin.py`, so the same login and role check protects it |
 | `app/routes/admin_departments.py` | Departments and categories. It also uses the blueprints of `admin.py` |
+| `app/routes/admin_reports.py` | The report. It only reads data and also uses the blueprints of `admin.py` |
 | `app/assign.py` | `assign_complaint()`: the only place that writes assignments. Also counts open assignments and checks the department rule |
 | `app/user_accounts.py` | Creates an account in Firebase and PostgreSQL, activates and deactivates it, password e-mail, command `check-users` |
 | `app/firebase_auth.py` | `inactive_firebase_uids()`: which accounts are disabled or deleted |
 | `app/templates/admin_*.html` | Layout and pages |
 | `app/static/js/admin-common.js` | Login check, API requests, shared helpers |
 | `app/static/js/admin-*.js` | One script per page |
-| `app/static/css/admin.css` | Tables and the small forms of the Departments page; everything else comes from `student.css` |
+| `app/static/css/admin.css` | Tables and the small forms of the Departments page, date fields of the Reports page; everything else comes from `student.css` |
 | `tests/test_admin_*.py` | Tests |
 
 ## 10. Testing
@@ -382,7 +404,7 @@ They use a temporary database and a simulated login, so they never touch real da
 Only the Admin Module:
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests/test_admin_api.py tests/test_admin_pages.py tests/test_admin_complaints.py tests/test_admin_staff.py tests/test_admin_users.py tests/test_admin_departments.py tests/test_admin_user_creation.py tests/test_admin_user_edit.py tests/test_admin_user_account.py
+.venv\Scripts\python.exe -m pytest tests/test_admin_api.py tests/test_admin_pages.py tests/test_admin_complaints.py tests/test_admin_staff.py tests/test_admin_users.py tests/test_admin_departments.py tests/test_admin_reports.py tests/test_admin_user_creation.py tests/test_admin_user_edit.py tests/test_admin_user_account.py
 ```
 
 ### By hand
@@ -427,10 +449,13 @@ Tip: one browser keeps one login per address. Use a private window for a second 
 | Creating a real **staff** account; deactivating a staff member who has assigned complaints | **Not tested with real Firebase yet**, only with a simulated Firebase |
 | Departments and categories: rules, numbers, one transaction, `seed-initial-data` after a rename | Temporary SQLite database, simulated login. Adding and renaming were **not tested on the real PostgreSQL database yet**; there, only the list was read |
 | Departments page: forms, questions, cancel, double click, changed numbers, server error, other roles, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
+| Reports: numbers, several earlier assignments, reopened complaints, average, midnight in Pakistan, dates that are not valid | Temporary SQLite database, simulated login. The numbers and dates were also checked on the **real PostgreSQL** database (read-only, 2026-12-20, 2 complaints) and were correct; reassigned and reopened complaints were not among them |
+| Reports page: dates, address bar, error messages, empty period, mobile layout | Browser, with a temporary database and a **stand-in** for Google's Firebase library |
 
 ## 11. Limits
 
-- Reports belong to a later step.
+- The report shows the status of today. It cannot show how many complaints were open on an earlier day.
+- The average time to resolve counts all hours, also nights, weekends and holidays.
 - Who renamed a department or category, and the old name, is only in the server log.
 - The complaint list and the user list are not divided into pages. This is fine for a university project, not for many thousands of rows.
 - If two admins reassign the same complaint one after the other, the last one counts. Both are in the history.

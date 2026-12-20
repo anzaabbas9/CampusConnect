@@ -16,8 +16,8 @@ from flask import Flask
 from app.errors import init_error_pages
 from app.extensions import db, migrate
 from app.firebase_auth import init_firebase
-# These two add their routes to the Admin blueprints.
-from app.routes import admin_departments, admin_users  # noqa: F401
+# These three add their routes to the Admin blueprints.
+from app.routes import admin_departments, admin_reports, admin_users  # noqa: F401
 from app.routes.admin import admin_api_bp, admin_bp
 from app.routes.pages import pages_bp
 from app.routes.staff import staff_api_bp, staff_bp

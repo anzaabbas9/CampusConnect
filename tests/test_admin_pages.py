@@ -27,6 +27,7 @@ class AdminPagesTest(unittest.TestCase):
         "/admin/users/new": "admin-user-new.js",
         "/admin/users/5": "admin-user-detail.js",
         "/admin/departments": "admin-departments.js",
+        "/admin/reports": "admin-reports.js",
     }
 
     def setUp(self):

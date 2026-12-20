@@ -1,7 +1,7 @@
 /*
  * app/static/css/admin.css
- * Purpose: What only the Admin Module needs: tables, a wider filter row and
- * the forms of the Departments page.
+ * Purpose: What only the Admin Module needs: tables, a wider filter row, the
+ * forms of the Departments page and the date fields of the Reports page.
  * Colours and all other styles come from student.css.
  */
 
@@ -54,4 +54,11 @@
 .department td > span { min-width: 0; } /* the form must not be wider than its card */
 @media (min-width: 860px) {
   .department .data-table th:first-child { width: 60%; }
+}
+
+/* ---------- Reports page ---------- */
+/* The same look as the other fields (student.css). */
+input[type="date"] {
+  width: 100%; padding: .6rem .75rem; font: inherit; color: var(--color-text);
+  background: var(--color-surface); border: 1px solid #c8cfdb; border-radius: var(--radius-sm);
 }

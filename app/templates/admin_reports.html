@@ -1,0 +1,74 @@
+<!-- app/templates/admin_reports.html
+     Purpose: Reports - complaints of a period: summary, by department and by
+     category. Filled in by static/js/admin-reports.js. -->
+{% extends "admin_base.html" %}
+
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Reports</h1>
+    <p>Complaints by the date they were submitted, with their status today.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="filters filters-admin" id="report-form" aria-label="Choose the period">
+    <div>
+      <label for="report-from">From</label>
+      <input type="date" id="report-from" name="from" min="2000-01-01" max="2100-12-31">
+    </div>
+    <div>
+      <label for="report-to">To</label>
+      <input type="date" id="report-to" name="to" min="2000-01-01" max="2100-12-31">
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Show report</button>
+      <button type="button" class="btn-link" id="clear-dates" hidden>Clear dates</button>
+    </div>
+  </form>
+  <p class="results-summary" id="report-period" aria-live="polite">Loading…</p>
+</section>
+
+<!-- An error, for example "From" after "To". -->
+<div id="report-message"></div>
+
+<div id="report" hidden>
+  <section aria-label="Summary">
+    <div class="stats-grid">
+      <div class="stat-card stat-total">
+        <span class="stat-value" data-stat="total"></span><span class="stat-label">Submitted</span>
+      </div>
+      <div class="stat-card stat-open">
+        <span class="stat-value" data-stat="Open"></span><span class="stat-label">Open</span>
+      </div>
+      <div class="stat-card stat-progress">
+        <span class="stat-value" data-stat="In Progress"></span><span class="stat-label">In Progress</span>
+      </div>
+      <div class="stat-card stat-resolved">
+        <span class="stat-value" data-stat="Resolved"></span><span class="stat-label">Resolved</span>
+      </div>
+      <div class="stat-card stat-closed">
+        <span class="stat-value" data-stat="Closed"></span><span class="stat-label">Closed</span>
+      </div>
+    </div>
+    <p id="report-unassigned"></p>
+    <p id="report-average"></p>
+  </section>
+
+  <section class="card">
+    <h2>By department</h2>
+    <div id="report-departments"></div>
+  </section>
+
+  <section class="card">
+    <h2>By category</h2>
+    <div id="report-categories"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin-reports.js') }}"></script>
+{% endblock %}
